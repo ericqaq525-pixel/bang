@@ -16,9 +16,9 @@ let AC = null;
 const ac = () => { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) {} return AC; };
 function beep(f, d, v = .2, type = 'square', at = 0) { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(v, a.currentTime + at); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + at + d); o.connect(g).connect(a.destination); o.start(a.currentTime + at); o.stop(a.currentTime + at + d); }
 const SND = {
-  siren: () => { for (let k = 0; k < 6; k++) beep(k % 2 ? 660 : 880, .26, .16, 'square', k * .28); },
-  ding: () => { beep(1046, .15, .2); beep(1568, .3, .2, 'square', .12); },
-  reveal: () => { [523, 659, 784].forEach((f, k) => beep(f, .18, .18, 'square', k * .09)); },
+  siren: () => {}, _siren: () => { for (let k = 0; k < 6; k++) beep(k % 2 ? 660 : 880, .26, .16, 'square', k * .28); },
+  ding: () => {}, _ding: () => { beep(1046, .15, .2); beep(1568, .3, .2, 'square', .12); },
+  reveal: () => {}, _reveal: () => { [523, 659, 784].forEach((f, k) => beep(f, .18, .18, 'square', k * .09)); },
 };
 
 export function teacherShell() {

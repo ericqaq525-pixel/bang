@@ -50,7 +50,7 @@ function fitStage() {
 const st = () => R.state || {};
 const idx = () => Math.min(SLIDES.length - 1, Math.max(0, st().slide || 0));
 const cur = () => SLIDES[idx()];
-const go = i => { i = Math.max(0, Math.min(SLIDES.length - 1, i)); if (i === idx()) return; sfx('blip', .3); db.update(P() + '/state', { slide: i }); };
+const go = i => { i = Math.max(0, Math.min(SLIDES.length - 1, i)); if (i === idx()) return; db.update(P() + '/state', { slide: i }); };
 $('#prevBtn').onclick = () => go(idx() - 1);
 $('#nextBtn').onclick = () => go(idx() + 1);
 addEventListener('keydown', e => {
@@ -125,11 +125,11 @@ function render() {
   $('#pageInfo').textContent = `${i + 1} / ${SLIDES.length}　${s.mission ? `🍙 ${MISSIONS[s.mission].split('：')[0]}｜` : ''}${s.title}`;
   const stx = (STATUS[s.kind] || (() => ''))(s);
   $('#countInfo').innerHTML = `${stx ? `<span class="bar-st">${stx}</span>　` : ''}👥 ${n} 人`;
-  const hasPanel = cv ? !!PANEL[s.kind] : ['think', 'sort', 'data', 'tf', 'share', 'exit', 'reason'].includes(s.kind);
+  const hasPanel = cv ? !!PANEL[s.kind] : ['think', 'sort', 'data', 'tf', 'share', 'exit', 'reason', 'story'].includes(s.kind);
   $('#revealBtn').classList.toggle('hidden', !hasPanel);
   const on = (st().reveal || {})[s.id];
   $('#revealBtn').textContent = s.kind === 'tf' ? ((st().tf || {}).show ? '藏答案' : '揭曉答案')
-    : s.kind === 'game' ? (on ? '收起進度' : '看進度') : s.kind === 'join' ? (on ? '收起名單' : '看名單')
+    : s.kind === 'story' ? (on ? '藏起結果' : '揭曉結果') : s.kind === 'game' ? (on ? '收起進度' : '看進度') : s.kind === 'join' ? (on ? '收起名單' : '看名單')
     : ['think', 'share', 'exit'].includes(s.kind) ? (on ? '收起文字雲' : '看文字雲') : s.kind === 'sort' ? (on ? '收起' : '揭曉') : (on ? '收起結果' : '看結果');
   const stage = $('#stage');
   stage.classList.toggle('cv', cv); stage.classList.toggle('gen', !cv);
@@ -147,6 +147,7 @@ function render() {
   tick();
   if (s.kind === 'trash') TG.sync();
   if (s.kind === 'video') NV.sync();
+  if (s.kind === 'story') storySync(s);
 }
 
 const doneCount = id => Object.keys(resp(id)).length;
@@ -156,6 +157,7 @@ const HL_Y = [390, 527, 667];
 const hl = s => `<div class="cv-hl" style="top:${HL_Y[s.hl]}px">▶︎</div>`;
 // 即時進度顯示在下方工具列，不擋到簡報內容
 const STATUS = {
+  story: s => `已作答 ${Object.keys(resp(s.id)).length}/${students().length}`,
   cover: s => `教室代碼 <b>${code}</b>`, join: s => `代碼 <b>${code}</b>`,
   reason: ans, think: s => `已作答 ${Object.keys(resp(s.id)).length}/${students().length}・${flatAnswers(resp(s.id)).length} 個關鍵字`, exit: ans, data: ans, self: ans,
   share: s => `已記下線索 ${vals(resp('video')).flatMap(x => vals(x)).length} 筆`,
@@ -202,6 +204,7 @@ const V = {
   story: s => `<div class="sty"><div class="sty-hearts" id="styH">${Array.from({ length: 6 }, (_, k) => `<i class="${k < (s.drain ? 6 : (s.hearts || 1)) ? 'on' : ''}"></i>`).join('')}</div>
     <div class="sty-mission hidden" id="styM"><small>${s.m === 7 ? '' : '新任務'}</small>${esc(MISSIONS[s.m])}</div>
     <img class="sty-mascot" id="styFace" src="story/${s.lines[0].f}.png" alt="剩結食">
+    <div class="sty-q hidden" id="styQ"></div>
     <div class="sty-box" id="styBox"><div class="sty-name">剩結食</div><div class="sty-text" id="styText"></div><div class="sty-next">▼ 點一下對話框跳到下一句</div></div></div>`,
   trash: s => teacherShell(),
   cover: s => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;position:relative">
@@ -334,23 +337,39 @@ function zoomView() {
 
 let storyT = [];
 function stopStory() { storyT.forEach(t => { clearTimeout(t); clearInterval(t); }); storyT = []; }
+let storyAsked = false, storyShown = false;
+function storySync(s) {
+  const q = $('#styQ'); if (!q) return;
+  const r = vals(resp(s.id)), cnt = s.opts.map((_, j) => r.filter(v => v === j).length), mx = Math.max(1, ...cnt), on = !!(st().reveal || {})[s.id];
+  if (!storyAsked && !on) { q.classList.add('hidden'); return; }
+  const top = cnt.indexOf(Math.max(...cnt));
+  const h = `<div class="sty-qt">📱 ${esc(s.q)}</div>${s.opts.map((o, j) => `<div class="sty-opt ${on && j === top && r.length ? 'top' : ''}"><span>${esc(o)}</span><i><b style="width:${cnt[j] / mx * 100}%"></b></i><em>${cnt[j]}</em></div>`).join('')}<div class="sty-cnt">已作答 ${r.length} / ${students().length} 人${on ? '' : '　　老師按「揭曉結果」看剩結食怎麼說'}</div>`;
+  if (q._h !== h) { q.innerHTML = h; q._h = h; } q.classList.remove('hidden');
+  if (on && !storyShown) {
+    storyShown = true; stopStory();
+    const A = s.after; $('#styFace').src = `story/${A.f}.png`; $('#styFace').className = 'sty-mascot bob';
+    $('#styText').textContent = A.t.replace('{top}', r.length ? s.opts[top] : '……'); $('#styM').classList.remove('hidden');
+    if (s.m === 7) $$('#styH i').forEach(h => h.classList.add('on'));
+  }
+  if (!on && storyShown) { storyShown = false; $('#styM').classList.add('hidden'); }
+}
 function runStory(s) {
   const box = $('#styText'), face = $('#styFace'); if (!box) return;
   let li = 0, typing = false, full = '';
   const show = i => {
     stopStory(); li = i; const L = s.lines[i]; full = L.t; typing = true;
     face.src = `story/${L.f}.png`; face.className = 'sty-mascot'; void face.offsetWidth; face.classList.add(['shock', 'cry'].includes(L.f) ? 'shake' : 'bob');
-    sfx('blip', .25); let k = 0; box.textContent = '';
+    let k = 0; box.textContent = '';
     const iv = setInterval(() => { box.textContent = full.slice(0, ++k); if (k >= full.length) { clearInterval(iv); finish(); } }, 55); storyT.push(iv);
   };
   const finish = () => {
     typing = false; box.textContent = full;
-    if (s.drain && li === 1) $$('#styH i.on').slice(1).reverse().forEach((h, k) => storyT.push(setTimeout(() => { h.classList.remove('on'); h.classList.add('lost'); sfx('blip', .3); }, k * 350)));
-    if (li < s.lines.length - 1) storyT.push(setTimeout(() => show(li + 1), 2200));
-    else storyT.push(setTimeout(() => { $('#styM').classList.remove('hidden'); sfx(s.m === 7 ? 'win' : 'clue', .5); if (s.m === 7) $$('#styH i').forEach(h => h.classList.add('on')); }, 700));
+    if (s.drain && li === 1) $$('#styH i.on').slice(1).reverse().forEach((h, k) => storyT.push(setTimeout(() => { h.classList.remove('on'); h.classList.add('lost'); }, k * 350)));
+    if (li < s.lines.length - 1) storyT.push(setTimeout(() => show(li + 1), 2400));
+    else { storyAsked = true; storySync(s); }
   };
-  $('#styBox').onclick = () => { if (typing) { stopStory(); finish(); } else if (li < s.lines.length - 1) show(li + 1); else { stopStory(); $('#styM').classList.remove('hidden'); } };
-  show(0);
+  $('#styBox').onclick = () => { if (storyShown) return; if (typing) { stopStory(); finish(); } else if (li < s.lines.length - 1) show(li + 1); };
+  storyAsked = false; storyShown = false; show(0);
 }
 function bind(s) {
   $$('#stage [data-g]').forEach(c => c.onclick = () => { zoomG = c.dataset.g; render(); });

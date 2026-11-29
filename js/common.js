@@ -34,6 +34,7 @@ const cache = {};
 let muted = false;
 export function setMuted(m) { muted = m; }
 export function sfx(name, vol = .5) {
+  return; // 課堂上不播放提示音效
   if (muted) return;
   try { const a = (cache[name] ||= new Audio(`assets/${name}.mp3`)).cloneNode(); a.volume = vol; a.play().catch(() => {}); } catch (e) {}
 }

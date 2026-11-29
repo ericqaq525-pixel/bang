@@ -33,10 +33,10 @@ function tone(f0, f1, dur, vol, type = 'sine') {
 }
 export const SND = {
   thud: () => { tone(160, 45, .35, .7); noise(.25, 1800, 200, .5); },
-  whoosh: () => noise(.45, 600, 3000, .25),
-  pop: () => tone(500, 1100, .12, .3, 'square'),
-  yay: () => { [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => tone(f, f, .16, .18, 'square'), k * 90)); },
-  tick: () => tone(1200, 1200, .05, .15, 'square'),
+  whoosh: () => {}, _whoosh: () => noise(.45, 600, 3000, .25),
+  pop: () => {}, _pop: () => tone(500, 1100, .12, .3, 'square'),
+  yay: () => {}, _yay: () => { [523, 659, 784, 1046].forEach((f, k) => setTimeout(() => tone(f, f, .16, .18, 'square'), k * 90)); },
+  tick: () => {}, _tick: () => tone(1200, 1200, .05, .15, 'square'),
   rumble: () => { noise(1.6, 300, 80, .5); tone(70, 40, 1.6, .5, 'sawtooth'); },
   boom: () => { noise(2.2, 4000, 60, 1); tone(110, 28, 1.8, .9); setTimeout(() => noise(1.2, 1500, 100, .5), 180); },
 };
@@ -56,7 +56,7 @@ export function teacherShell() {
   return `<div class="tg" id="tg">
     <div class="tg-left box"><div class="tg-dish"><div class="tg-plate"></div><img id="tgImg" alt=""><div id="tgName" class="tg-name"></div><div id="tgVerdict" class="tg-verdict"></div></div>
       <div id="tgCount" class="tg-count hidden"></div>
-      <div class="tg-meter"><div class="tg-lbl"><span>😋 會吃完 <b id="tgLike">0</b></span><span>🥡 會剩下來 <b id="tgDis">0</b></span><span id="tgVoted"></span></div>
+      <div class="tg-meter"><div class="tg-lbl"><span>😋 會吃完 <b id="tgLike">0</b></span><span>😖 會剩下來 <b id="tgDis">0</b></span><span id="tgVoted"></span></div>
         <div class="tg-bar"><i id="tgDisBar"></i><em id="tgThr"><span id="tgThrTxt">1/4</span></em></div></div>
       <div class="tg-ctrl"><button class="btn" id="tgStart">開始挑戰 ▶︎</button><button class="btn alt" id="tgSettle">立刻結算</button><button class="btn alt" id="tgNext">下一道 ▶︎</button><button class="btn alt" id="tgEnd">結束投票</button><button class="btn red sm" id="tgReset">重新開始</button></div></div>
     <div class="tg-right"><div class="tg-binwrap" id="tgBin"><div class="tg-stink" id="tgStink">〰️<br>〰️</div><div class="tg-pile" id="tgPile"></div>${BIN}</div>

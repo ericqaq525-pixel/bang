@@ -95,8 +95,12 @@ const ta = (id, ph, v = '', rows = 3) => `<textarea id="${id}" rows="${rows}" pl
 
 // ---------- 每一頁的畫面 ----------
 const V = {
-  story: s => { const L = s.lines[s.lines.length - 1]; return `<div class="sts"><img class="sts-face" src="story/${L.f}.png" alt="剩結食"><div class="sts-bubble">${s.lines.map(l => esc(l.t)).join('<br>')}</div>
-    <div class="sts-mission"><small>${s.m === 7 ? '🎉' : '📜 新任務'}</small>${esc(MISSIONS[s.m])}</div><p class="small" style="text-align:center">請看大螢幕 👀</p></div>`; },
+  story: s => { const on = !!(st().reveal || {})[s.id], mine = M[s.id];
+    if (on) return `<div class="sts"><img class="sts-face" src="story/${s.after.f}.png" alt="剩結食"><div class="sts-bubble">👀 剩結食在大螢幕上公布大家的答案了，抬頭看看！</div>
+      <p class="small">你選的是：<b class="hl">${mine != null ? esc(s.opts[mine]) : '（沒有作答）'}</b></p><div class="sts-mission"><small>${s.m === 7 ? '🎉' : '📜 新任務'}</small>${esc(MISSIONS[s.m])}</div></div>`;
+    return `<div class="sts"><img class="sts-face" src="story/${s.lines[s.lines.length - 1].f}.png" alt="剩結食"><div class="sts-bubble"><b>剩結食：</b>${esc(s.lines[s.lines.length - 1].t)}</div>
+      <div class="s-q">${esc(s.q)}</div><div class="sts-opts">${s.opts.map((o, j) => `<button class="opt ${mine === j ? 'on' : ''}" data-j="${j}">${esc(o)}</button>`).join('')}</div>
+      <p class="small" style="text-align:center">老師揭曉前都可以改，答案會出現在大螢幕上</p></div>`; },
   cover: () => waitBox('準備好了嗎？老師要開始囉！'),
   join: () => waitBox(`你已經加入了！夥伴：${mates().map(esc).join('、') || '還沒有人選你的組'}`),
   statement: s => `<div class="s-q">${esc(s.q || '')}</div>${s.note ? `<p>${esc(s.note)}</p>` : ''}`,
@@ -161,6 +165,7 @@ const V = {
 // ---------- 互動綁定 ----------
 const onText = (sel, fn) => { const e = $(sel); if (!e) return; const d = debounce(() => { fn(e.value); e._dirty = false; savedNote(); }, 500); e.addEventListener('input', () => { e._dirty = true; d(); }); };
 const bind = {
+  story: s => $$('.sts-opts .opt').forEach(b => b.onclick = () => { if ((st().reveal || {})[s.id]) return; save(s.id, +b.dataset.j); $$('.sts-opts .opt').forEach(x => x.classList.toggle('on', x === b)); }),
   _clip: () => {
     const c = st().clip || {}; if (c.phase === 'ask') { sfx('select', .5); navigator.vibrate?.(80); }
     if (c.phase === 'reveal') { const cp = CLIP.cps[c.cp]; if (cp && M['clip' + c.cp] === cp.a) sfx('win', .4); }

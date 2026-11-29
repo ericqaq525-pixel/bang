@@ -415,3 +415,22 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .cloud2 h3{font-size:26px;margin-bottom:6px}
 .cl-h{font-size:18px;margin:14px 0 6px}
 .nv-ask .cloud{flex:1}
+
+/* 劇情頁的平板問答 */
+.sty-q{position:absolute;right:70px;top:150px;width:520px;background:#fff;border:6px solid #111;box-shadow:8px 8px 0 rgba(0,0,0,.25);padding:14px 18px;animation:tgPop .4s cubic-bezier(.3,1.5,.5,1)}
+.sty-qt{font-size:26px;font-weight:900;margin-bottom:8px}
+.sty-opt{display:grid;grid-template-columns:minmax(0,1fr) 120px 40px;gap:10px;align-items:center;font-size:22px;font-weight:800;padding:4px 6px;margin:4px 0}
+.sty-opt i{height:20px;border:3px solid #111;background:#eee;display:block}.sty-opt i b{display:block;height:100%;background:#4f9cc4;transition:width .3s}
+.sty-opt em{font-style:normal;text-align:right}
+.sty-opt.top{background:#fff0b0;outline:4px solid #e53935}
+.sty-cnt{font-size:17px;color:#7a5a3a;font-weight:800;margin-top:6px}
+.t-stage.story .sty-mascot{left:160px;margin-left:0;top:150px;width:320px;height:320px}
+.sty-mission{left:70px;right:auto;max-width:640px}
+.sts-opts .opt{font-size:20px;min-height:58px}
+/* 投票面板：菜名不再貼著圖片 */
+.tg-plate{display:none}
+.tg-dish{height:auto}
+#tgImg{width:170px;height:170px;display:block;margin:0 auto}
+.tg-name{margin-top:14px;font-size:40px}
+.tg-left{gap:6px}
+.t-stage.story .sty-mission{left:520px;max-width:470px;top:40px;font-size:30px}
