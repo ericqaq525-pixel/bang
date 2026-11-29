@@ -74,12 +74,13 @@ async function changed() {
   const s = slide(), r = st().reveal || {}, tf = st().tf || {};
   $('#who').textContent = `${me.name}｜第 ${me.group} 組`;
   $('#pg').textContent = `${(st().slide || 0) + 1}/${SLIDES.length}`;
-  const k = [s.id, r[s.id] ? 1 : 0, s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'clip' ? `${st().clip?.cp}-${st().clip?.phase}` : '', myG()].join('|');
+  const k = [s.id, r[s.id] ? 1 : 0, s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'video' ? `${st().clip?.cp}-${st().clip?.phase}` : '', myG()].join('|');
   postToGame();
   if (k === key) { live[s.kind]?.(s); return; }
   key = k;
   if (s.kind === 'trash') { const t = st().tg || {}; if (t.i >= 0 && !(('tg' + t.i) in M)) M['tg' + t.i] = await db.get(`${P()}/resp/tg/${t.i}/${sid}`); }
-  if (s.kind === 'clip') for (let k = 0; k < CLIP.cps.length; k++) if (!(('clip' + k) in M)) M['clip' + k] = await db.get(`${P()}/resp/clip/${k}/${sid}`);
+  if (s.kind === 'video' && !('roles' in M)) M.roles = await db.get(`${P()}/resp/roles/${sid}`);
+  if (s.kind === 'video') for (let k = 0; k < CLIP.cps.length; k++) if (!(('clip' + k) in M)) M['clip' + k] = await db.get(`${P()}/resp/clip/${k}/${sid}`);
   if (curId !== s.id) { curId = s.id; if (!(s.id in M)) M[s.id] = await db.get(`${P()}/resp/${s.id}/${sid}`); if (s.kind === 'tf' && !('tf' in M)) M.tf = await db.get(`${P()}/resp/tf`); hideGame(); }
   const card = $('#card');
   card.innerHTML = `${s.act ? `<span class="tag">${esc(s.act)}${s.e ? '｜' + esc(s.e) : ''}</span>` : ''}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="small">${esc(s.sub)}</p>` : ''}<div id="body">${(V[s.kind] || V.statement)(s)}</div><p id="savedNote" class="saved" aria-live="polite"></p>`;
@@ -96,7 +97,6 @@ const V = {
   join: () => waitBox(`你已經加入了！夥伴：${mates().map(esc).join('、') || '還沒有人選你的組'}`),
   statement: s => `<div class="s-q">${esc(s.q || '')}</div>${s.note ? `<p>${esc(s.note)}</p>` : ''}`,
   end: () => `<div class="wait">${['player', 'boy', 'girl'].map((k, i) => sprite(k, 80, 1, i)).join('')}<p class="s-q" style="text-align:center">恭喜你今天成功完成任務！<br>以後也要繼續減少生活中的剩食唷！</p></div>`,
-  clip: () => { const c = st().clip || { cp: -1, phase: 'intro' }; const all = CLIP.cps.map((_, k) => M['clip' + k]); return newsView(c, c.cp >= 0 ? M['clip' + c.cp] : (c.phase === 'done' ? M['clip' + (CLIP.cps.length - 1)] : null), all); },
   trash: () => { const t = st().tg || { phase: 'idle', i: -1 }; return studentView(t, menu(), M['tg' + t.i]); },
   vote: s => `<p style="font-weight:800">每一道菜選一個：</p>${menu().map((d, i) => `<div class="voterow"><b>${esc(d)}</b>${VOTE_OPTS.map((o, j) => `<button class="vbtn ${M[s.id]?.[i] === j ? 'on' : ''}" data-d="${i}" data-o="${j}">${o}</button>`).join('')}</div>`).join('')}`,
   reason: s => { const r = M[s.id] || {}; return `<p style="font-weight:800">1. 你覺得哪一道最容易被倒掉？</p><div class="chips">${menu().map((d, i) => `<button class="chip ${r.dish === i ? 'on' : ''}" data-dish="${i}">${esc(d)}</button>`).join('')}</div>
@@ -105,10 +105,13 @@ const V = {
   think: s => `<div class="s-q">${esc(s.q)}</div><div class="field"><label for="ans">寫下你的想法（可以先寫關鍵字）</label>${ta('ans', '我覺得⋯', M[s.id])}</div>`,
   pairs: () => `<div class="s-q">你是 <span class="hl">第 ${myG()} 組</span><br>夥伴：<span id="mates">${mates().map(esc).join('、') || '還沒有人'}</span></div>
     <div class="field"><label for="chg">選錯組了？在這裡改</label><select id="chg">${Array.from({ length: 15 }, (_, i) => `<option value="${i + 1}" ${i + 1 === myG() ? 'selected' : ''}>第 ${i + 1} 組</option>`).join('')}</select></div>`,
-  roles: s => `<p>兩人一組，一人選一個任務：</p>${[[1, 'Player 1', '這些廚餘經過了哪些地方？'], [2, 'Player 2', '是誰或什麼機器在處理這些廚餘？']].map(([k, p, q]) => `<button class="opt ${M[s.id] === k ? 'on' : ''}" data-k="${k}"><b>${p}</b>｜${q}</button>`).join('')}`,
-  video: s => { const role = M.roles ?? null; return `<div class="s-q">${role === 2 ? 'Player 2：是誰或什麼機器在處理這些廚餘？' : role === 1 ? 'Player 1：這些廚餘經過了哪些地方？' : '（還沒選任務也沒關係，看到什麼都記下來）'}</div>
+  roles: s => `<p>兩人一組，一人選一個任務：</p>${[[1, 'A 同學', '這些廚餘經過了哪些地方？'], [2, 'B 同學', '是誰或什麼機器在處理這些廚餘？']].map(([k, p, q]) => `<button class="opt ${M[s.id] === k ? 'on' : ''}" data-k="${k}"><b>${p}</b>｜${q}</button>`).join('')}`,
+  video: s => { const c = st().clip || { cp: -1, phase: 'intro' }; const all = CLIP.cps.map((_, k) => M['clip' + k]);
+    if (c.phase === 'ask' || c.phase === 'reveal') return newsView(c, M['clip' + c.cp], all);
+    const role = M.roles ?? null; return `<div class="s-q">${role === 2 ? 'B 同學：是誰或什麼機器在處理這些廚餘？' : role === 1 ? 'A 同學：這些廚餘經過了哪些地方？' : '（還沒選任務也沒關係，看到什麼都記下來）'}</div>
     <div style="display:flex;gap:8px"><input id="note" type="text" maxlength="20" placeholder="一次記一個，例如：清運車"><button class="btn" id="addNote">記下</button></div>
-    <div class="chips" id="notes" style="margin-top:10px"></div>`; },
+    <div class="chips" id="notes" style="margin-top:10px"></div>
+    <p class="small" style="margin-top:12px">📺 影片暫停時，這裡會跳出「猜猜看」，猜對可以得到情報徽章！</p>${newsView({ phase: 'intro', cp: -1, done: c.done }, null, all).match(/<div class="nvs-badges">[\s\S]*?<\/div>/)?.[0] || ''}`; },
   share: s => `<div class="s-q">廚餘最後去了哪裡？如何被處理？</div><p class="small">你們這組記下的線索：</p><div class="chips" id="teamNotes"></div>
     <div class="field"><label for="ans">用一句話說說看</label>${ta('ans', '廚餘最後會⋯', M[s.id], 2)}</div>`,
   sort: s => `<p>依序點選卡片，排出廚餘處理的流程：</p><div class="sortslots" id="slots"></div><div class="sortcards" id="cards"></div>
@@ -133,7 +136,7 @@ const V = {
     const p = group(pg).proposal || {}, f = group(pg).feedback?.[myG()] || {};
     return `<p>你們要看的是 <span class="hl">第 ${pg} 組</span> 的提案：</p><div class="peerbox">${PROP_FIELDS.map(x => `<b>${x.t}</b><p>${nl(p[x.k] || '（空白）')}</p>`).join('')}${p.slogan ? `<p class="hl">「${esc(p.slogan)}」</p>` : ''}${p.img ? `<img src="${p.img}" style="width:60%;border:3px solid var(--ink)" alt="插圖">` : ''}</div>
     <p style="font-weight:800">選一個問題問他們：</p><div class="chips">${PEER_Q.slice(0, 2).map(q => `<button class="chip ${f.q === q ? 'on' : ''}" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-    <div class="field"><label for="ask">把問題寫完整</label>${ta('ask', '你們是根據⋯', f.ask, 2)}</div>
+    <div class="field"><label for="ask">把問題寫完整</label>${ta('ask', '你們小組是根據⋯', f.ask, 2)}</div>
     <div class="field"><label for="tip">我覺得提案可以這樣改善⋯</label>${ta('tip', '建議你們⋯', f.tip, 2)}</div>`; },
   revise: () => { const r = group(myG()).revise || {}, fb = ents(group(myG()).feedback);
     return `<p style="font-weight:800">別組給你們的回饋：</p>${fb.length ? fb.map(([g, f]) => `<div class="peerbox"><b>第 ${g} 組</b>：${esc(f.q || '')}<br>${nl(f.ask || '')}${f.tip ? `<br>💡 ${nl(f.tip)}` : ''}</div>`).join('') : '<p class="small">還沒收到回饋，可以先口頭討論。</p>'}
@@ -142,9 +145,9 @@ const V = {
     <div class="field"><label for="rTo">改成⋯</label><input id="rTo" type="text" maxlength="40" value="${esc(r.to || '')}"></div>
     <div class="field"><label for="rWhy">因為⋯</label><input id="rWhy" type="text" maxlength="60" value="${esc(r.why || '')}"></div>
     <details><summary style="font-weight:800;cursor:pointer">直接修改提案內容</summary>${PROP_FIELDS.map(f => `<div class="pfield"><h3>${f.t}</h3>${ta('p_' + f.k, f.ph, group(myG()).proposal?.[f.k], 3)}</div>`).join('')}</details>`; },
-  exit: s => { const r = M[s.id] || {}; return `<div class="s-q">下次吃營養午餐時，我可以＿＿。這樣做能減少剩食，因為＿＿。</div>
+  exit: s => { const r = M[s.id] || {}; return `<div class="s-q">下次吃營養午餐時，我可以＿＿。這樣能減少廚餘，因為＿＿。</div>
     <div class="field"><label for="can">下次吃營養午餐時，我可以⋯</label><input id="can" type="text" maxlength="40" value="${esc(r.can || '')}" placeholder="例如：先盛半碗，不夠再添"></div>
-    <div class="field"><label for="why">這樣做能減少剩食，因為⋯</label><input id="why" type="text" maxlength="60" value="${esc(r.why || '')}"></div>`; },
+    <div class="field"><label for="why">這樣能減少廚餘，因為⋯</label><input id="why" type="text" maxlength="60" value="${esc(r.why || '')}"></div>`; },
   tf: () => { const t = st().tf || {}, i = t.i || 0, q = TF[i], a = M.tf?.[i]?.[sid];
     return `<p class="small">第 ${i + 1} / ${TF.length} 題</p><div class="s-q">${esc(q.q)}</div><div class="tfbtns"><button data-a="1" class="${a === true ? 'on' : ''}" aria-label="對">⭕</button><button data-a="0" class="${a === false ? 'on' : ''}" aria-label="錯">❌</button></div>
     ${t.show ? `<p class="s-q ${a === q.a ? 'res-ok' : 'res-no'}">${a === undefined ? '沒有作答' : a === q.a ? '答對了！' : '再想想～'}　正確答案：${q.a ? '⭕' : '❌'}<br><span style="color:var(--ink);font-weight:600">${esc(q.why)}</span></p>` : ''}`; },
@@ -154,7 +157,7 @@ const V = {
 // ---------- 互動綁定 ----------
 const onText = (sel, fn) => { const e = $(sel); if (!e) return; const d = debounce(() => { fn(e.value); e._dirty = false; savedNote(); }, 500); e.addEventListener('input', () => { e._dirty = true; d(); }); };
 const bind = {
-  clip: () => {
+  _clip: () => {
     const c = st().clip || {}; if (c.phase === 'ask') { sfx('select', .5); navigator.vibrate?.(80); }
     if (c.phase === 'reveal') { const cp = CLIP.cps[c.cp]; if (cp && M['clip' + c.cp] === cp.a) sfx('win', .4); }
     $$('.nvs-opts .opt').forEach(b => b.onclick = () => {
@@ -187,6 +190,7 @@ const bind = {
   pairs: () => { $('#chg').onchange = e => db.update(`${P()}/students/${sid}`, { group: +e.target.value }); },
   roles: s => $$('.opt').forEach(b => b.onclick = () => { save(s.id, +b.dataset.k); M.roles = +b.dataset.k; $$('.opt').forEach(x => x.classList.toggle('on', x === b)); sfx('select', .3); savedNote(); }),
   video: s => {
+    const c = st().clip || {}; if (c.phase === 'ask' || c.phase === 'reveal') return bind._clip();
     const add = () => { const i = $('#note'), t = i.value.trim(); if (!t) return; const v = { ...(M[s.id] || {}) }; v['n' + Date.now()] = t; save(s.id, v); i.value = ''; drawNotes(s); sfx('clue', .3); };
     $('#addNote').onclick = add; $('#note').onkeydown = e => { if (e.key === 'Enter') add(); };
     drawNotes(s);
