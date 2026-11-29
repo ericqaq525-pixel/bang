@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>學生端｜BANG！逃出廚餘場</title>
+<link rel="stylesheet" href="css/deck.css">
+</head>
+<body>
+<div id="join" class="t-setup">
+  <div class="box">
+    <h1 class="pixtitle" style="font-size:38px">BANG！逃出廚餘場</h1>
+    <p style="font-weight:800;margin:6px 0">救救剩結食｜加入課堂</p>
+    <div id="jForm">
+      <div class="field"><label for="jRoom">課堂代碼</label><input id="jRoom" type="text" autocomplete="off" autocapitalize="characters" maxlength="5" placeholder="例如 7KQ2P"></div>
+      <div class="field"><label for="jName">你的名字</label><input id="jName" type="text" autocomplete="off" maxlength="12" placeholder="例如 王小明"></div>
+      <div class="field"><label for="jGroup">組別（和夥伴選同一組）</label><select id="jGroup"></select></div>
+      <p class="small" id="jErr" style="color:var(--red);min-height:1.4em"></p>
+      <button class="btn" id="jNext" style="width:100%">下一步 ▶︎</button>
+    </div>
+    <div id="jConf" class="hidden">
+      <p class="s-q" id="jConfText"></p>
+      <div style="display:flex;gap:10px"><button class="btn alt" id="jBack" style="flex:1">◀︎ 修改</button><button class="btn" id="jGo" style="flex:2">確定加入 ✔︎</button></div>
+    </div>
+  </div>
+</div>
+<div id="app" class="s-app hidden">
+  <div class="s-top"><span id="who"></span><span class="sp"></span><span id="tm" class="tm hidden"></span><button class="btn sm hidden" id="backGame">回到遊戲</button><span id="pg" class="small" style="color:#e9d8b8"></span></div>
+  <div class="s-main"><div class="s-card box" id="card"></div></div>
+</div>
+<iframe id="game" class="gameframe hidden" title="密室逃脫遊戲" allow="autoplay"></iframe>
+<script type="module" src="js/student.js"></script>
+</body>
+</html>

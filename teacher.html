@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>老師端｜BANG！逃出廚餘場，救救剩結食</title>
+<link rel="stylesheet" href="css/deck.css">
+</head>
+<body>
+<div id="setup" class="t-setup">
+  <div class="box">
+    <h1 class="pixtitle" style="font-size:44px">BANG！逃出廚餘場</h1>
+    <p style="font-weight:800;margin:8px 0 4px">老師端：開一間新教室</p>
+    <p class="small" id="modeNote"></p>
+    <div class="field"><label for="menuIn">開場投票的菜色（用頓號或逗號分開，最多 12 道；學生不會知道總共有幾道）</label>
+      <input id="menuIn" type="text" value="白飯、青椒炒肉絲、滷雞腿、紅燒茄子、苦瓜炒蛋、蛋花湯、炒紅蘿蔔、香菇燉雞、洋蔥炒蛋、花椰菜、麻婆豆腐、水果"><div id="menuPrev" class="menuprev"></div></div>
+    <div class="field"><label for="secIn">開場投票：每道菜幾秒</label>
+      <select id="secIn"><option value="10">10 秒</option><option value="15" selected>15 秒</option><option value="20">20 秒</option></select></div>
+    <div class="field"><label for="videoIn">影片網址（YouTube，可留空，上課時再播）</label>
+      <input id="videoIn" type="text" placeholder="https://www.youtube.com/watch?v=…"></div>
+    <div class="field"><label for="minIn">密室逃脫時間</label>
+      <select id="minIn"><option value="12" selected>12 分鐘（教案）</option><option value="15">15 分鐘</option><option value="10">10 分鐘</option></select></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn" id="newBtn">開新教室 ▶︎</button>
+    </div>
+    <div id="oldRooms" style="margin-top:16px"></div>
+  </div>
+</div>
+
+<div id="app" class="t-app hidden">
+  <div class="t-stagewrap" id="wrap"><div class="t-stage" id="stage"></div></div>
+  <div class="t-bar">
+    <button class="btn sm" id="prevBtn" aria-label="上一頁">◀︎</button>
+    <button class="btn sm" id="nextBtn" aria-label="下一頁">▶︎</button>
+    <span class="info" id="pageInfo"></span>
+    <span class="sp"></span>
+    <span class="info" id="countInfo"></span>
+    <button class="btn sm alt" id="revealBtn">揭曉</button>
+    <button class="btn sm alt" id="timerBtn">計時</button>
+    <button class="btn sm alt" id="listBtn">目錄</button>
+    <button class="btn sm alt" id="moreBtn">⋯</button>
+  </div>
+</div>
+<div id="slideList" class="slidelist hidden"></div>
+<div id="timerPop" class="popup hidden"></div>
+<div id="morePop" class="popup hidden"></div>
+<script type="module" src="js/teacher.js"></script>
+</body>
+</html>
