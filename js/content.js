@@ -59,9 +59,7 @@ export const SLIDES = [
   { id: 'st4', kind: 'story', m: 4, hearts: 3, e: '實作 Engineer', act: '活動四', title: '緊急求救訊號！', lines: [
     { f: 'shock', t: '嗶嗶嗶！收到緊急求救訊號！五年三班的剩結食夥伴被關在廚餘場的籠子裡！' },
     { f: 'proud', t: '籠子有密碼鎖。密碼藏在線索裡，而且一半的線索在 A 同學、一半在 B 同學的平板上。' },
-    { f: 'normal', t: '出發前，選一個你最想帶進去的道具！' }],
-    q: '你要帶哪一個道具進廚餘場？', opts: ['🔍 放大鏡：仔細讀線索', '📻 對講機：跟夥伴交換情報', '📒 筆記本：記下數字', '⏱️ 碼錶：注意時間'],
-    after: { f: 'happy', t: '最多人帶「{top}」！記得：每道鎖的兩個數字，一個在你這、一個在夥伴那，要互相講才開得了！' } },
+    { f: 'normal', t: '清運車快到了，午餐特攻隊，出發！' }] },
   { id: 'gamepreview', kind: 'statement', canva: 'c16', e: '實作 Engineer', act: '活動四', title: '密室逃脫：BANG！逃出廚餘場', q: '跟著五年三班的餐桶走進廚餘場，門卻關上了！' },
   { id: 'gameintro', kind: 'statement', canva: 'c17', e: '實作 Engineer', act: '活動四', title: '遊戲任務', q: '在清運車抵達前，查出剩食原因！最終，各組提出「改善提案書」。' },
   { id: 'game', kind: 'game', canva: 'c18', e: '實作 Engineer', act: '活動四', title: '密室逃脫ing', sub: '一起逃出「廚餘場」吧！' },

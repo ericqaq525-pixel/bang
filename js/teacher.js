@@ -52,10 +52,21 @@ const idx = () => Math.min(SLIDES.length - 1, Math.max(0, st().slide || 0));
 const cur = () => SLIDES[idx()];
 const go = i => { i = Math.max(0, Math.min(SLIDES.length - 1, i)); if (i === idx()) return; db.update(P() + '/state', { slide: i }); };
 $('#prevBtn').onclick = () => go(idx() - 1);
-$('#nextBtn').onclick = () => go(idx() + 1);
+// 「下一步」：同一頁還有步驟（對話、揭曉、下一題）時先做完，做完才翻到下一頁
+const vis = sel => { const e = $(sel); return e && !e.classList.contains('hidden') && e.offsetParent !== null ? e : null; };
+function stepInPage() {
+  const s = cur();
+  if (s.kind === 'story') return storyCtl.next ? storyCtl.next() : false;
+  if (s.kind === 'trash') { const ph = (st().tg || {}).phase || 'idle'; if (ph === 'boom') return true; const b = vis('#tgStart') || vis('#tgSettle') || vis('#tgNext'); if (b) { b.click(); return true; } return false; }
+  if (s.kind === 'video') { const ph = (st().clip || {}).phase || 'intro'; if (ph === 'done') return false; if (ph === 'play') return true; const b = vis('#nvPlay') || vis('#nvGo') || vis('#nvNext'); if (b) { b.click(); return true; } return false; }
+  if (s.kind === 'tf') { const t = st().tf || { i: 0, show: false }; if (!t.show) { db.update(P() + '/state/tf', { i: t.i || 0, show: true }); return true; } if ((t.i || 0) < TF.length - 1) { db.set(P() + '/state/tf', { i: (t.i || 0) + 1, show: false }); return true; } return false; }
+  return false;
+}
+const next = () => { if (!stepInPage()) go(idx() + 1); };
+$('#nextBtn').onclick = next;
 addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,select')) return;
-  if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); go(idx() + 1); }
+  if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
   if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(idx() - 1); }
   if (e.key === 'Escape') { zoomG = null; render(); }
 });
@@ -125,7 +136,7 @@ function render() {
   $('#pageInfo').textContent = `${i + 1} / ${SLIDES.length}　${s.mission ? `🍙 ${MISSIONS[s.mission].split('：')[0]}｜` : ''}${s.title}`;
   const stx = (STATUS[s.kind] || (() => ''))(s);
   $('#countInfo').innerHTML = `${stx ? `<span class="bar-st">${stx}</span>　` : ''}👥 ${n} 人`;
-  const hasPanel = cv ? !!PANEL[s.kind] : ['think', 'sort', 'data', 'tf', 'share', 'exit', 'reason', 'story'].includes(s.kind);
+  const hasPanel = cv ? !!PANEL[s.kind] : ['think', 'sort', 'data', 'tf', 'share', 'exit', 'reason'].includes(s.kind) || (s.kind === 'story' && !!s.q);
   $('#revealBtn').classList.toggle('hidden', !hasPanel);
   const on = (st().reveal || {})[s.id];
   $('#revealBtn').textContent = s.kind === 'tf' ? ((st().tf || {}).show ? '藏答案' : '揭曉答案')
@@ -143,7 +154,7 @@ function render() {
     html = `<div class="timer hidden" id="tmr"></div>${head}<div class="t-body">${(V[s.kind] || V.statement)(s)}</div>${zoomG ? zoomView() : ''}`;
   }
   stage.classList.toggle('story', s.kind === 'story');
-  if (html !== lastHTML) { stopStory(); stage.innerHTML = html; lastHTML = html; bind(s); layoutClouds(stage); if (s.kind === 'story') runStory(s); }
+  if (html !== lastHTML) { stopStory(); storyCtl.next = null; stage.innerHTML = html; lastHTML = html; bind(s); layoutClouds(stage); if (s.kind === 'story') runStory(s); }
   tick();
   if (s.kind === 'trash') TG.sync();
   if (s.kind === 'video') NV.sync();
@@ -157,7 +168,7 @@ const HL_Y = [390, 527, 667];
 const hl = s => `<div class="cv-hl" style="top:${HL_Y[s.hl]}px">▶︎</div>`;
 // 即時進度顯示在下方工具列，不擋到簡報內容
 const STATUS = {
-  story: s => `已作答 ${Object.keys(resp(s.id)).length}/${students().length}`,
+  story: s => s.q ? `已作答 ${Object.keys(resp(s.id)).length}/${students().length}` : '',
   cover: s => `教室代碼 <b>${code}</b>`, join: s => `代碼 <b>${code}</b>`,
   reason: ans, think: s => `已作答 ${Object.keys(resp(s.id)).length}/${students().length}・${flatAnswers(resp(s.id)).length} 個關鍵字`, exit: ans, data: ans, self: ans,
   share: s => `已記下線索 ${vals(resp('video')).flatMap(x => vals(x)).length} 筆`,
@@ -337,9 +348,9 @@ function zoomView() {
 
 let storyT = [];
 function stopStory() { storyT.forEach(t => { clearTimeout(t); clearInterval(t); }); storyT = []; }
-let storyAsked = false, storyShown = false;
+let storyAsked = false, storyShown = false; const storyCtl = {};
 function storySync(s) {
-  const q = $('#styQ'); if (!q) return;
+  const q = $('#styQ'); if (!q || !s.q) return;
   const r = vals(resp(s.id)), cnt = s.opts.map((_, j) => r.filter(v => v === j).length), mx = Math.max(1, ...cnt), on = !!(st().reveal || {})[s.id];
   if (!storyAsked && !on) { q.classList.add('hidden'); return; }
   const top = cnt.indexOf(Math.max(...cnt));
@@ -366,9 +377,18 @@ function runStory(s) {
     typing = false; box.textContent = full;
     if (s.drain && li === 1) $$('#styH i.on').slice(1).reverse().forEach((h, k) => storyT.push(setTimeout(() => { h.classList.remove('on'); h.classList.add('lost'); }, k * 350)));
     if (li < s.lines.length - 1) storyT.push(setTimeout(() => show(li + 1), 2400));
+    else if (!s.q) storyT.push(setTimeout(() => $('#styM').classList.remove('hidden'), 600));
     else { storyAsked = true; storySync(s); }
   };
-  $('#styBox').onclick = () => { if (storyShown) return; if (typing) { stopStory(); finish(); } else if (li < s.lines.length - 1) show(li + 1); };
+  storyCtl.next = () => {
+    if (storyShown) return false;
+    if (typing) { stopStory(); finish(); return true; }
+    if (li < s.lines.length - 1) { show(li + 1); return true; }
+    if (s.q) { if (!storyAsked) { storyAsked = true; storySync(s); } db.set(`${P()}/state/reveal/${s.id}`, true); return true; }
+    if ($('#styM').classList.contains('hidden')) { stopStory(); $('#styM').classList.remove('hidden'); return true; }
+    return false;
+  };
+  $('#styBox').onclick = () => storyCtl.next();
   storyAsked = false; storyShown = false; show(0);
 }
 function bind(s) {

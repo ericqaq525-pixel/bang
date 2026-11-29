@@ -96,6 +96,7 @@ const ta = (id, ph, v = '', rows = 3) => `<textarea id="${id}" rows="${rows}" pl
 // ---------- 每一頁的畫面 ----------
 const V = {
   story: s => { const on = !!(st().reveal || {})[s.id], mine = M[s.id];
+    if (!s.q) return `<div class="sts"><img class="sts-face" src="story/${s.lines[s.lines.length - 1].f}.png" alt="剩結食"><div class="sts-bubble">${s.lines.map(l => esc(l.t)).join('<br>')}</div><div class="sts-mission"><small>📜 新任務</small>${esc(MISSIONS[s.m])}</div></div>`;
     if (on) return `<div class="sts"><img class="sts-face" src="story/${s.after.f}.png" alt="剩結食"><div class="sts-bubble">👀 剩結食在大螢幕上公布大家的答案了，抬頭看看！</div>
       <p class="small">你選的是：<b class="hl">${mine != null ? esc(s.opts[mine]) : '（沒有作答）'}</b></p><div class="sts-mission"><small>${s.m === 7 ? '🎉' : '📜 新任務'}</small>${esc(MISSIONS[s.m])}</div></div>`;
     return `<div class="sts"><img class="sts-face" src="story/${s.lines[s.lines.length - 1].f}.png" alt="剩結食"><div class="sts-bubble"><b>剩結食：</b>${esc(s.lines[s.lines.length - 1].t)}</div>

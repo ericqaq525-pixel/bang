@@ -434,3 +434,11 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .tg-name{margin-top:14px;font-size:40px}
 .tg-left{gap:6px}
 .t-stage.story .sty-mission{left:520px;max-width:470px;top:40px;font-size:30px}
+
+.sty-q{right:60px;top:140px;width:660px;padding:18px 24px}
+.sty-qt{font-size:36px;line-height:1.25;margin-bottom:12px}
+.sty-opt{grid-template-columns:minmax(0,1fr) 130px 48px;font-size:32px;padding:6px 8px;margin:6px 0}
+.sty-opt i{height:26px}
+.sty-cnt{font-size:22px}
+.t-stage.story .sty-mascot{left:120px;width:300px;height:300px;top:160px}
+.t-stage.story .sty-mission{left:460px;max-width:420px;top:30px;font-size:28px}
