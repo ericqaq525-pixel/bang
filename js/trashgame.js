@@ -12,7 +12,8 @@ const KEYS = [['苦瓜', 'bittergourd'], ['香菇', 'mushroom'], ['青椒', 'gre
   ['滷', 'pot-stew'], ['咖哩', 'pot-stew'], ['燉', 'pot-stew'], ['串', 'skewer-vegetables']];
 export function foodFor(name) { for (const [k, v] of KEYS) if (String(name).includes(k)) return v; return 'plate-dinner'; }
 export const threshold = n => Math.max(1, Math.ceil(n / 4));
-export function tally(resp, i) { const r = vals((resp || {})[i]); return { like: r.filter(v => v === 1).length, dis: r.filter(v => v === 0).length }; }
+// 投票值：2＝會吃完、1＝會剩一點、0＝會整份倒掉；會剩下來（1 或 0）的人達 1/4 就丟進廚餘桶
+export function tally(resp, i) { const r = vals((resp || {})[i]); const eat = r.filter(v => v === 2).length, some = r.filter(v => v === 1).length, waste = r.filter(v => v === 0).length; return { eat, some, waste, like: eat, dis: some + waste }; }
 
 // ---------- 音效（WebAudio 合成） ----------
 let AC = null;
@@ -55,7 +56,7 @@ export function teacherShell() {
   return `<div class="tg" id="tg">
     <div class="tg-left box"><div class="tg-dish"><div class="tg-plate"></div><img id="tgImg" alt=""><div id="tgName" class="tg-name"></div><div id="tgVerdict" class="tg-verdict"></div></div>
       <div id="tgCount" class="tg-count hidden"></div>
-      <div class="tg-meter"><div class="tg-lbl"><span>😋 喜歡 <b id="tgLike">0</b></span><span>😖 不喜歡 <b id="tgDis">0</b></span><span id="tgVoted"></span></div>
+      <div class="tg-meter"><div class="tg-lbl"><span>😋 會吃完 <b id="tgLike">0</b></span><span>🥡 會剩下來 <b id="tgDis">0</b></span><span id="tgVoted"></span></div>
         <div class="tg-bar"><i id="tgDisBar"></i><em id="tgThr"><span id="tgThrTxt">1/4</span></em></div></div>
       <div class="tg-ctrl"><button class="btn" id="tgStart">開始挑戰 ▶︎</button><button class="btn alt" id="tgSettle">立刻結算</button><button class="btn alt" id="tgNext">下一道 ▶︎</button><button class="btn alt" id="tgEnd">結束投票</button><button class="btn red sm" id="tgReset">重新開始</button></div></div>
     <div class="tg-right"><div class="tg-binwrap" id="tgBin"><div class="tg-stink" id="tgStink">〰️<br>〰️</div><div class="tg-pile" id="tgPile"></div>${BIN}</div>
@@ -140,7 +141,7 @@ export function makeTeacher(ctx) {
     if (t.phase === 'result' && !played.has('r' + i)) {
       played.add('r' + i);
       const dump = (t.res || {})[i] === 'dump';
-      $('#tgVerdict').innerHTML = dump ? `<b class="bad">🗑️ ${t.last?.dis ?? dis} 人不喜歡，丟進廚餘桶！</b>` : `<b class="ok">✨ 大家吃光光！</b>`;
+      $('#tgVerdict').innerHTML = dump ? `<b class="bad">🗑️ ${t.last?.dis ?? dis} 人會剩，丟進廚餘桶！</b>` : `<b class="ok">✨ 大家吃光光！</b>`;
       if (dump) flyToBin(dish, i); else { $('#tgImg').className = 'keep'; SND.yay(); }
     }
     if (t.phase === 'boom' && !played.has('boom')) { played.add('boom'); explode(dumped); }
@@ -160,7 +161,7 @@ export function makeTeacher(ctx) {
     im.src = foodImg(dish); im.className = 'tg-fly'; fx.appendChild(im);
     $('#tgImg').className = 'gone'; SND.whoosh();
     const a = im.animate([
-      { transform: 'translate(345px,38px) scale(1) rotate(0deg)' },
+      { transform: 'translate(337px,6px) scale(.93) rotate(0deg)' },
       { transform: 'translate(760px,-150px) scale(.85) rotate(220deg)', offset: .45 },
       { transform: 'translate(1094px,80px) scale(.55) rotate(420deg)' }], { duration: 1100, easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'forwards' });
     a.onfinish = () => {
@@ -198,14 +199,14 @@ export function makeTeacher(ctx) {
 // ---------- 學生端 ----------
 export function studentView(t, menu, mine, last) {
   const i = t.i, dish = menu[i];
-  if (!t || t.phase === 'idle' || i < 0) return `<div class="tgs"><img class="tgs-img" src="assets/food/plate-dinner.png" alt=""><p class="s-q" style="text-align:center">等一下會輪流出現今天的菜色。<br>全班有 <b class="hl">1/4 以上</b>不喜歡，那道菜就會被丟進廚餘桶！</p></div>`;
+  if (!t || t.phase === 'idle' || i < 0) return `<div class="tgs"><img class="tgs-img" src="assets/food/plate-dinner.png" alt=""><p class="s-q" style="text-align:center">等一下會輪流出現今天的菜色。<br>全班有 <b class="hl">1/4 以上</b>的人會剩下來，那道菜就會被丟進廚餘桶！</p></div>`;
   if (t.phase === 'boom') return `<div class="tgs boom"><div class="tgs-boom"></div><div class="pixtitle" style="font-size:64px;text-align:center">BANG！</div><p class="s-q" style="text-align:center">廚餘桶爆炸了！</p></div>`;
   if (t.phase === 'done') { const d = menu.filter((_, k) => (t.res || {})[k] === 'dump');
     return `<div class="tgs"><p class="s-q" style="text-align:center">${d.length >= BOOM_AT ? '💥 廚餘桶爆炸了！' : '投票結束！'}<br>被丟進廚餘桶的菜：</p><div class="tgs-row">${d.map(x => `<figure><img src="${foodImg(x)}" alt=""><figcaption>${esc(x)}</figcaption></figure>`).join('') || '<p>沒有！全部吃光光 ✨</p>'}</div></div>`; }
   const res = (t.res || {})[i];
   if (t.phase === 'result') return `<div class="tgs"><img class="tgs-img ${res === 'dump' ? 'tgs-dump' : 'tgs-keep'}" src="${foodImg(dish)}" alt=""><h3 class="tgs-name">${esc(dish)}</h3>
-    <p class="s-q" style="text-align:center">${res === 'dump' ? `🗑️ 有 ${t.last?.dis ?? '?'} 人不喜歡（${t.last?.thr ?? '?'} 人就丟），<br>被丟進廚餘桶了！` : '✨ 大家吃光光！'}</p></div>`;
+    <p class="s-q" style="text-align:center">${res === 'dump' ? `🗑️ 有 ${t.last?.dis ?? '?'} 人會剩下來（${t.last?.thr ?? '?'} 人就丟），<br>被丟進廚餘桶了！` : '✨ 大家吃光光！'}</p></div>`;
   return `<div class="tgs"><p class="small" style="text-align:center">第 ${i + 1} 道菜</p><img class="tgs-img pop" src="${foodImg(dish)}" alt=""><h3 class="tgs-name">${esc(dish)}</h3>
-    <div class="tgs-btns"><button class="tgs-like ${mine === 1 ? 'on' : ''}" data-v="1">😋<span>喜歡</span></button><button class="tgs-dis ${mine === 0 ? 'on' : ''}" data-v="0">😖<span>不喜歡</span></button></div>
-    <p class="small" style="text-align:center">憑平常真實的感覺投票，不抓挑食；時間到之前都可以改。</p></div>`;
+    <div class="tgs-btns three"><button class="tgs-like ${mine === 2 ? 'on' : ''}" data-v="2">😋<span>會吃完</span></button><button class="tgs-some ${mine === 1 ? 'on' : ''}" data-v="1">😐<span>會剩一點</span></button><button class="tgs-dis ${mine === 0 ? 'on' : ''}" data-v="0">😖<span>整份倒掉</span></button></div>
+    <p class="small" style="text-align:center">憑平常真實的習慣投票，不抓挑食；時間到之前都可以改。</p></div>`;
 }

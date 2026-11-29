@@ -1,8 +1,8 @@
 import { connectDB } from './db.js';
-import { $, $$, esc, nl, QS, vals, ents, myId, debounce, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, fmtTime } from './common.js';
+import { $, $$, esc, nl, QS, vals, ents, myId, debounce, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, fmtTime, cloudData, flatAnswers, cloudBox, layoutClouds } from './common.js';
 import { studentView, tally } from './trashgame.js';
 import { studentView as newsView, CLIP } from './newsclip.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS } from './content.js';
 
 const db = await connectDB();
 const sid = myId(db.mode === 'local');
@@ -74,6 +74,7 @@ async function changed() {
   const s = slide(), r = st().reveal || {}, tf = st().tf || {};
   $('#who').textContent = `${me.name}｜第 ${me.group} 組`;
   $('#pg').textContent = `${(st().slide || 0) + 1}/${SLIDES.length}`;
+  $('#mis').textContent = s.mission ? `🍙 ${MISSIONS[s.mission]}` : '';
   const k = [s.id, r[s.id] ? 1 : 0, s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'video' ? `${st().clip?.cp}-${st().clip?.phase}` : '', myG()].join('|');
   postToGame();
   if (k === key) { live[s.kind]?.(s); return; }
@@ -85,6 +86,7 @@ async function changed() {
   const card = $('#card');
   card.innerHTML = `${s.act ? `<span class="tag">${esc(s.act)}${s.e ? '｜' + esc(s.e) : ''}</span>` : ''}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="small">${esc(s.sub)}</p>` : ''}<div id="body">${(V[s.kind] || V.statement)(s)}</div><p id="savedNote" class="saved" aria-live="polite"></p>`;
   bind[s.kind]?.(s); live[s.kind]?.(s);
+  watchCloud(s);
   scrollTo(0, 0);
 }
 
@@ -93,6 +95,8 @@ const ta = (id, ph, v = '', rows = 3) => `<textarea id="${id}" rows="${rows}" pl
 
 // ---------- 每一頁的畫面 ----------
 const V = {
+  story: s => { const L = s.lines[s.lines.length - 1]; return `<div class="sts"><img class="sts-face" src="story/${L.f}.png" alt="剩結食"><div class="sts-bubble">${s.lines.map(l => esc(l.t)).join('<br>')}</div>
+    <div class="sts-mission"><small>${s.m === 7 ? '🎉' : '📜 新任務'}</small>${esc(MISSIONS[s.m])}</div><p class="small" style="text-align:center">請看大螢幕 👀</p></div>`; },
   cover: () => waitBox('準備好了嗎？老師要開始囉！'),
   join: () => waitBox(`你已經加入了！夥伴：${mates().map(esc).join('、') || '還沒有人選你的組'}`),
   statement: s => `<div class="s-q">${esc(s.q || '')}</div>${s.note ? `<p>${esc(s.note)}</p>` : ''}`,
@@ -102,18 +106,18 @@ const V = {
   reason: s => { const r = M[s.id] || {}; return `<p style="font-weight:800">1. 你覺得哪一道最容易被倒掉？</p><div class="chips">${menu().map((d, i) => `<button class="chip ${r.dish === i ? 'on' : ''}" data-dish="${i}">${esc(d)}</button>`).join('')}</div>
     <p style="font-weight:800;margin-top:12px">2. 為什麼？（可以選很多個）</p><div class="chips">${REASONS.map(t => `<button class="chip ${(r.reasons || []).includes(t) ? 'on' : ''}" data-r="${esc(t)}">${esc(t)}</button>`).join('')}</div>
     <div class="field"><label for="other">其他原因</label><input id="other" type="text" maxlength="40" value="${esc(r.other || '')}"></div>`; },
-  think: s => `<div class="s-q">${esc(s.q)}</div><div class="field"><label for="ans">寫下你的想法（可以先寫關鍵字）</label>${ta('ans', '我覺得⋯', M[s.id])}</div>`,
+  think: s => `<div class="s-q">${esc(s.q)}</div>${kwUI(s, '寫下 1～3 個關鍵字（例如：堆肥、焚化爐）')}${(st().reveal || {})[s.id] ? '<h3 class="cl-h">☁️ 大家的想法</h3>' + cloudBox([], 'sm') : ''}`,
   pairs: () => `<div class="s-q">你是 <span class="hl">第 ${myG()} 組</span><br>夥伴：<span id="mates">${mates().map(esc).join('、') || '還沒有人'}</span></div>
     <div class="field"><label for="chg">選錯組了？在這裡改</label><select id="chg">${Array.from({ length: 15 }, (_, i) => `<option value="${i + 1}" ${i + 1 === myG() ? 'selected' : ''}>第 ${i + 1} 組</option>`).join('')}</select></div>`,
   roles: s => `<p>兩人一組，一人選一個任務：</p>${[[1, 'A 同學', '這些廚餘經過了哪些地方？'], [2, 'B 同學', '是誰或什麼機器在處理這些廚餘？']].map(([k, p, q]) => `<button class="opt ${M[s.id] === k ? 'on' : ''}" data-k="${k}"><b>${p}</b>｜${q}</button>`).join('')}`,
   video: s => { const c = st().clip || { cp: -1, phase: 'intro' }; const all = CLIP.cps.map((_, k) => M['clip' + k]);
     if (c.phase === 'ask' || c.phase === 'reveal') return newsView(c, M['clip' + c.cp], all);
+    if (c.phase === 'done') return newsView(c, M['clip' + (CLIP.cps.length - 1)], all);
     const role = M.roles ?? null; return `<div class="s-q">${role === 2 ? 'B 同學：是誰或什麼機器在處理這些廚餘？' : role === 1 ? 'A 同學：這些廚餘經過了哪些地方？' : '（還沒選任務也沒關係，看到什麼都記下來）'}</div>
     <div style="display:flex;gap:8px"><input id="note" type="text" maxlength="20" placeholder="一次記一個，例如：清運車"><button class="btn" id="addNote">記下</button></div>
     <div class="chips" id="notes" style="margin-top:10px"></div>
-    <p class="small" style="margin-top:12px">📺 影片暫停時，這裡會跳出「猜猜看」，猜對可以得到情報徽章！</p>${newsView({ phase: 'intro', cp: -1, done: c.done }, null, all).match(/<div class="nvs-badges">[\s\S]*?<\/div>/)?.[0] || ''}`; },
-  share: s => `<div class="s-q">廚餘最後去了哪裡？如何被處理？</div><p class="small">你們這組記下的線索：</p><div class="chips" id="teamNotes"></div>
-    <div class="field"><label for="ans">用一句話說說看</label>${ta('ans', '廚餘最後會⋯', M[s.id], 2)}</div>`,
+    <p class="small" style="margin-top:12px">📺 影片看完後，這裡會出現問題，答對可以得到情報徽章！</p>${newsView({ phase: 'intro', cp: -1, done: c.done }, null, all).match(/<div class="nvs-badges">[\s\S]*?<\/div>/)?.[0] || ''}`; },
+  share: s => `<div class="s-q">廚餘最後去了哪裡？如何被處理？</div><p class="small">你們這組記下的線索：</p><div class="chips" id="teamNotes"></div>${(st().reveal || {})[s.id] ? '<h3 class="cl-h">☁️ 全班的線索</h3>' + cloudBox([], 'sm') : ''}`,
   sort: s => `<p>依序點選卡片，排出廚餘處理的流程：</p><div class="sortslots" id="slots"></div><div class="sortcards" id="cards"></div>
     <div style="display:flex;gap:10px;margin-top:12px"><button class="btn alt" id="undo">退一步</button><button class="btn" id="send">送出</button></div><p id="sortMsg" style="font-weight:800;margin-top:8px"></p>`,
   data: s => `<span class="tag">${MOCK_NOTE}</span><table class="tbl" style="font-size:18px;margin:8px 0">${DATA_ROWS.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>
@@ -147,7 +151,7 @@ const V = {
     <details><summary style="font-weight:800;cursor:pointer">直接修改提案內容</summary>${PROP_FIELDS.map(f => `<div class="pfield"><h3>${f.t}</h3>${ta('p_' + f.k, f.ph, group(myG()).proposal?.[f.k], 3)}</div>`).join('')}</details>`; },
   exit: s => { const r = M[s.id] || {}; return `<div class="s-q">下次吃營養午餐時，我可以＿＿。這樣能減少廚餘，因為＿＿。</div>
     <div class="field"><label for="can">下次吃營養午餐時，我可以⋯</label><input id="can" type="text" maxlength="40" value="${esc(r.can || '')}" placeholder="例如：先盛半碗，不夠再添"></div>
-    <div class="field"><label for="why">這樣能減少廚餘，因為⋯</label><input id="why" type="text" maxlength="60" value="${esc(r.why || '')}"></div>`; },
+    <div class="field"><label for="why">這樣能減少廚餘，因為⋯</label><input id="why" type="text" maxlength="60" value="${esc(r.why || '')}"></div>${(st().reveal || {})[s.id] ? '<h3 class="cl-h">☁️ 大家的任務卡</h3>' + cloudBox([], 'sm') : ''}`; },
   tf: () => { const t = st().tf || {}, i = t.i || 0, q = TF[i], a = M.tf?.[i]?.[sid];
     return `<p class="small">第 ${i + 1} / ${TF.length} 題</p><div class="s-q">${esc(q.q)}</div><div class="tfbtns"><button data-a="1" class="${a === true ? 'on' : ''}" aria-label="對">⭕</button><button data-a="0" class="${a === false ? 'on' : ''}" aria-label="錯">❌</button></div>
     ${t.show ? `<p class="s-q ${a === q.a ? 'res-ok' : 'res-no'}">${a === undefined ? '沒有作答' : a === q.a ? '答對了！' : '再想想～'}　正確答案：${q.a ? '⭕' : '❌'}<br><span style="color:var(--ink);font-weight:600">${esc(q.why)}</span></p>` : ''}`; },
@@ -184,13 +188,12 @@ const bind = {
     $$('[data-r]').forEach(b => b.onclick = () => { const v = cur(), set = new Set(v.reasons || []); set.has(b.dataset.r) ? set.delete(b.dataset.r) : set.add(b.dataset.r); v.reasons = [...set]; save(s.id, v); b.classList.toggle('on'); savedNote(); });
     onText('#other', t => { const v = cur(); v.other = t; save(s.id, v); });
   },
-  think: s => onText('#ans', t => save(s.id, t)),
-  share: s => onText('#ans', t => save(s.id, t)),
+  think: s => kwBind(s),
   data: s => onText('#ans', t => save(s.id, t)),
   pairs: () => { $('#chg').onchange = e => db.update(`${P()}/students/${sid}`, { group: +e.target.value }); },
   roles: s => $$('.opt').forEach(b => b.onclick = () => { save(s.id, +b.dataset.k); M.roles = +b.dataset.k; $$('.opt').forEach(x => x.classList.toggle('on', x === b)); sfx('select', .3); savedNote(); }),
   video: s => {
-    const c = st().clip || {}; if (c.phase === 'ask' || c.phase === 'reveal') return bind._clip();
+    const c = st().clip || {}; if (c.phase === 'ask' || c.phase === 'reveal') return bind._clip(); if (c.phase === 'done') return;
     const add = () => { const i = $('#note'), t = i.value.trim(); if (!t) return; const v = { ...(M[s.id] || {}) }; v['n' + Date.now()] = t; save(s.id, v); i.value = ''; drawNotes(s); sfx('clue', .3); };
     $('#addNote').onclick = add; $('#note').onkeydown = e => { if (e.key === 'Enter') add(); };
     drawNotes(s);
@@ -284,10 +287,12 @@ const live = {
 // ---------- 遊戲（嵌入） ----------
 const frame = $('#game');
 let gameOpen = false, gameLoaded = false;
-function openGame() {
+async function openGame() {
+  if (!('roles' in M)) M.roles = await db.get(`${P()}/resp/roles/${sid}`);
   if (!gameLoaded) {
     const u = new URL('game.html', location.href); u.search = '';
     u.searchParams.set('embed', '1'); u.searchParams.set('name', me.name); u.searchParams.set('group', me.group); u.searchParams.set('min', ROOM.meta.gameMin || 12);
+    const role = { 1: 'A', 2: 'B' }[M.roles]; if (role) u.searchParams.set('role', role); u.searchParams.set('room', code);
     frame.src = u.href; gameLoaded = true;
   }
   frame.classList.remove('hidden'); gameOpen = true; updGameBtn(); postToGame();
@@ -320,4 +325,29 @@ function gameStat() {
   const c = (GM.clues || []).filter(x => x !== 'cv').length, u = GM.unlocked || {};
   el.innerHTML = `<div class="peerbox">線索 ${c}/8　｜　第一道鎖 ${u[1] ? '✅' : '🔒'}　｜　第二道鎖 ${u[2] ? '✅' : '🔒'}　｜　${GM.escaped ? '🎉 已逃出' : GM.timeUp ? '⏰ 時間到' : '進行中'}</div>${recHTML()}`;
   const p = $('#play'); if (p) p.textContent = GM.escaped || GM.timeUp ? '再看一次我的紀錄' : '繼續遊戲 ▶︎';
+}
+
+// ---------- 關鍵字輸入（給文字雲用） ----------
+function kwList(v) { return v && typeof v === 'object' ? v : (v ? { a: v } : {}); }
+function kwUI(s, ph) {
+  return `<div style="display:flex;gap:8px;margin-top:8px"><input id="kw" type="text" maxlength="12" placeholder="${esc(ph)}"><button class="btn" id="kwAdd">加入</button></div>
+    <div class="chips" id="kwChips" style="margin-top:10px"></div><p class="small">一次寫一個詞，最多 3 個，按 ✕ 可以刪掉。</p>`;
+}
+function kwBind(s) {
+  const draw = () => { const v = kwList(M[s.id]); $('#kwChips').innerHTML = ents(v).map(([k, t]) => `<button class="chip on" data-k="${k}">${esc(t)} ✕</button>`).join('') || '<span class="small">還沒有關鍵字</span>';
+    $$('#kwChips [data-k]').forEach(b => b.onclick = () => { const n = { ...kwList(M[s.id]) }; delete n[b.dataset.k]; save(s.id, Object.keys(n).length ? n : null); draw(); }); $('#kwAdd').disabled = Object.keys(v).length >= 3; };
+  const add = () => { const i = $('#kw'), t = i.value.trim(); if (!t) return; const n = { ...kwList(M[s.id]) }; if (Object.keys(n).length >= 3) return; n['k' + Date.now()] = t; save(s.id, n); i.value = ''; sfx('select', .3); draw(); };
+  $('#kwAdd').onclick = add; $('#kw').onkeydown = e => { if (e.key === 'Enter') add(); };
+  draw();
+}
+// 老師按「看文字雲」後，學生平板也看得到全班的文字雲
+let cloudOff = null;
+function watchCloud(s) {
+  if (cloudOff) { cloudOff(); cloudOff = null; }
+  const el = $('#card .cloud'); if (!el) return;
+  const src = s.kind === 'share' ? 'video' : s.id;
+  cloudOff = db.on(`${P()}/resp/${src}`, v => {
+    const list = s.kind === 'exit' ? vals(v).map(x => x && x.can) : flatAnswers(v);
+    const box = $('#card .cloud'); if (!box) return; box.dataset.words = JSON.stringify(cloudData(list)); layoutClouds($('#card'));
+  });
 }

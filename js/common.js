@@ -62,3 +62,45 @@ export function csvDownload(name, rows) {
 }
 
 export function fmtTime(sec) { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; }
+
+// ---------- 文字雲 ----------
+export function cloudData(list) {
+  const m = new Map();
+  for (const raw of list) {
+    const t = String(raw ?? '').trim().replace(/^[，。！？、,.!?\s]+|[，。！？、,.!?\s]+$/g, '').slice(0, 24);
+    if (!t) continue;
+    const k = t.toLowerCase(), e = m.get(k) || { t, n: 0 }; e.n++; m.set(k, e);
+  }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.t.localeCompare(b.t)).slice(0, 60);
+}
+// 把每個人的回答（字串或 {key: 關鍵字}）攤平成清單
+export const flatAnswers = obj => vals(obj).flatMap(v => v && typeof v === 'object' ? vals(v) : [v]).filter(Boolean);
+export const cloudBox = (words, cls = '') => `<div class="cloud ${cls}" data-words="${esc(JSON.stringify(words))}"></div>`;
+const PAL = ['#e53935', '#1e6fd9', '#2e9d4b', '#f39c12', '#8e44ad', '#00897b', '#d81b60', '#3949ab'];
+export function layoutClouds(root = document) {
+  for (const el of root.querySelectorAll('.cloud[data-words]')) {
+    let words = []; try { words = JSON.parse(el.dataset.words || '[]'); } catch (e) {}
+    el.innerHTML = '';
+    if (!words.length) { el.innerHTML = '<p class="cloud-empty">等待大家的想法⋯</p>'; continue; }
+    const W = el.clientWidth, H = el.clientHeight, sm = el.classList.contains('sm');
+    const big = sm ? 46 : 120, small = sm ? 15 : 30, max = words[0].n, min = words[words.length - 1].n;
+    const placed = [];
+    words.forEach((w, i) => {
+      let fs = max === min ? (sm ? 26 : 64) - Math.min(i, 10) * (sm ? 0.6 : 2) : small + (big - small) * Math.sqrt((w.n - min) / (max - min));
+      const sp = document.createElement('span'); sp.textContent = w.t; sp.title = `${w.n} 人`;
+      sp.style.fontSize = fs + 'px'; sp.style.color = PAL[hashStr(w.t) % PAL.length]; sp.style.animationDelay = Math.min(i * 40, 800) + 'ms';
+      el.appendChild(sp);
+      let bw = sp.offsetWidth, bh = sp.offsetHeight;
+      while (bw > W * 0.95 && fs > small) { fs *= 0.85; sp.style.fontSize = fs + 'px'; bw = sp.offsetWidth; bh = sp.offsetHeight; }
+      for (let t = 0; t < 2000; t++) {
+        const a = t * 0.3, r = (sm ? 1.2 : 2.6) * a;
+        const x = W / 2 + r * Math.cos(a) * 1.5 - bw / 2, y = H / 2 + r * Math.sin(a) - bh / 2;
+        if (x < 0 || y < 0 || x + bw > W || y + bh > H) continue;
+        if (placed.every(p => x + bw + 6 < p.x || p.x + p.w + 6 < x || y + bh < p.y || p.y + p.h < y)) {
+          placed.push({ x, y, w: bw, h: bh }); sp.style.left = x + 'px'; sp.style.top = y + 'px'; return;
+        }
+      }
+      sp.remove();
+    });
+  }
+}

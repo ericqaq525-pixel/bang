@@ -1,8 +1,8 @@
 import { connectDB } from './db.js';
-import { $, $$, esc, nl, QS, vals, ents, roomCode, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, csvDownload, fmtTime } from './common.js';
+import { $, $$, esc, nl, QS, vals, ents, roomCode, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, csvDownload, fmtTime, cloudData, flatAnswers, cloudBox, layoutClouds } from './common.js';
 import { teacherShell, makeTeacher, tally, foodImg } from './trashgame.js';
 import { teacherShell as newsShell, makeTeacher as makeNews, CLIP } from './newsclip.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS } from './content.js';
 
 const db = await connectDB();
 let code = QS.get('room'), R = {}, off = 0, zoomG = null;
@@ -122,63 +122,72 @@ function tick() {
 let lastHTML = '';
 function render() {
   const s = cur(), i = idx(), n = students().length, cv = !!s.canva;
-  $('#pageInfo').textContent = `${i + 1} / ${SLIDES.length}　${s.title}`;
-  $('#countInfo').textContent = `👥 ${n} 人`;
+  $('#pageInfo').textContent = `${i + 1} / ${SLIDES.length}　${s.mission ? `🍙 ${MISSIONS[s.mission].split('：')[0]}｜` : ''}${s.title}`;
+  const stx = (STATUS[s.kind] || (() => ''))(s);
+  $('#countInfo').innerHTML = `${stx ? `<span class="bar-st">${stx}</span>　` : ''}👥 ${n} 人`;
   const hasPanel = cv ? !!PANEL[s.kind] : ['think', 'sort', 'data', 'tf', 'share', 'exit', 'reason'].includes(s.kind);
   $('#revealBtn').classList.toggle('hidden', !hasPanel);
   const on = (st().reveal || {})[s.id];
   $('#revealBtn').textContent = s.kind === 'tf' ? ((st().tf || {}).show ? '藏答案' : '揭曉答案')
     : s.kind === 'game' ? (on ? '收起進度' : '看進度') : s.kind === 'join' ? (on ? '收起名單' : '看名單')
-    : ['sort', 'think'].includes(s.kind) ? (on ? '收起' : '揭曉') : (on ? '收起結果' : '看結果');
+    : ['think', 'share', 'exit'].includes(s.kind) ? (on ? '收起文字雲' : '看文字雲') : s.kind === 'sort' ? (on ? '收起' : '揭曉') : (on ? '收起結果' : '看結果');
   const stage = $('#stage');
   stage.classList.toggle('cv', cv); stage.classList.toggle('gen', !cv);
-  stage.style.backgroundImage = `url(assets/canva/${cv ? s.canva : 'base'}.jpg)`;
+  stage.style.backgroundImage = `${cv ? `url(assets/canva/${s.canva}.jpg)` : s.kind === 'story' ? 'url(story/bg.jpg)' : 'url(assets/canva/base.jpg)'}`;
   let html;
   if (cv) {
     const panel = on && PANEL[s.kind] ? `<div class="cv-panel"><div class="cv-ptitle">${esc(s.title)}</div><div class="t-body">${PANEL[s.kind](s)}</div></div>` : '';
     html = `<div class="timer hidden" id="tmr"></div><div class="cv-ov">${(OV[s.kind] || (() => ''))(s)}</div>${panel}${zoomG ? zoomView() : ''}`;
   } else {
-    const head = `<div class="g-head"><h1>${esc(s.title)}</h1>${s.sub ? `<p>${esc(s.sub)}</p>` : ''}</div>`;
+    const head = s.kind === 'story' ? '' : `<div class="g-head"><h1>${esc(s.title)}</h1>${s.sub ? `<p>${esc(s.sub)}</p>` : ''}</div>`;
     html = `<div class="timer hidden" id="tmr"></div>${head}<div class="t-body">${(V[s.kind] || V.statement)(s)}</div>${zoomG ? zoomView() : ''}`;
   }
-  if (html !== lastHTML) { stage.innerHTML = html; lastHTML = html; bind(s); }
+  stage.classList.toggle('story', s.kind === 'story');
+  if (html !== lastHTML) { stopStory(); stage.innerHTML = html; lastHTML = html; bind(s); layoutClouds(stage); if (s.kind === 'story') runStory(s); }
   tick();
   if (s.kind === 'trash') TG.sync();
   if (s.kind === 'video') NV.sync();
 }
 
-const chip = (t, pos = '') => `<div class="cv-chip ${pos}">${t}</div>`;
 const doneCount = id => Object.keys(resp(id)).length;
-const ansChip = s => chip(`已作答 ${doneCount(s.id)} / ${students().length} 人`);
+const ans = s => `已作答 ${doneCount(s.id)}/${students().length}`;
+const ngroups = () => groupsList().length;
 const HL_Y = [390, 527, 667];
-// Canva 頁面上的即時小資訊
+const hl = s => `<div class="cv-hl" style="top:${HL_Y[s.hl]}px">▶︎</div>`;
+// 即時進度顯示在下方工具列，不擋到簡報內容
+const STATUS = {
+  cover: s => `教室代碼 <b>${code}</b>`, join: s => `代碼 <b>${code}</b>`,
+  reason: ans, think: s => `已作答 ${Object.keys(resp(s.id)).length}/${students().length}・${flatAnswers(resp(s.id)).length} 個關鍵字`, exit: ans, data: ans, self: ans,
+  share: s => `已記下線索 ${vals(resp('video')).flatMap(x => vals(x)).length} 筆`,
+  sort: s => `已送出 ${vals(resp('sort')).filter(a => Array.isArray(a) && a.length === FLOW.length).length}/${students().length}`,
+  pairs: s => `已分成 ${ngroups()} 組`,
+  roles: s => { const r = resp('roles'); return `A 同學 ${vals(r).filter(v => v === 1).length}・B 同學 ${vals(r).filter(v => v === 2).length}`; },
+  game: s => { const gm = R.game || {}, l = students(); return `已逃出 ${l.filter(x => gm[x.id]?.escaped).length}/${l.length}・開始玩 ${l.filter(x => gm[x.id]).length}`; },
+  proposal: s => `已動筆 ${groupsList().filter(g => PROP_FIELDS.some(f => (G(g).proposal || {})[f.k])).length}/${ngroups()} 組`,
+  compare: s => `已找到改進處 ${groupsList().filter(g => vals(G(g).compare).length).length}/${ngroups()} 組`,
+  decorate: s => `已畫圖 ${groupsList().filter(g => (G(g).proposal || {}).img).length}/${ngroups()} 組`,
+  peer: s => `收到回饋 ${groupsList().filter(g => Object.keys(G(g).feedback || {}).length).length}/${ngroups()} 組`,
+  revise: s => `已修改 ${groupsList().filter(g => G(g).revise).length}/${ngroups()} 組`,
+};
+// Canva 頁面上只放必要的東西：QR Code、提示箭頭、影片
 const OV = {
-  cover: s => chip(`教室代碼 <b>${code}</b>　按 ▶︎ 開始`, 'center'),
   join: s => {
     const qr = `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=0&data=${encodeURIComponent(studentURL())}`;
-    return `<img class="cv-qr" src="${qr}" alt="加入教室的 QR Code" onerror="this.outerHTML='<div class=&quot;cv-qr cv-qrx&quot;>QR Code 需要網路</div>'">
-      ${chip(`課堂代碼 <b class="big">${code}</b>　已加入 <b>${students().length}</b> 人`, 'left')}`;
+    return `<img class="cv-qr" src="${qr}" alt="加入教室的 QR Code" onerror="this.outerHTML='<div class=&quot;cv-qr cv-qrx&quot;>QR Code 需要網路</div>'"><div class="cv-code">代碼 <b>${code}</b></div>`;
   },
-  reason: ansChip, think: ansChip, share: s => chip(`已記下線索 ${vals(resp('video')).flatMap(x => vals(x)).length} 筆`), exit: ansChip,
-  sort: s => chip(`已送出 ${vals(resp('sort')).filter(a => Array.isArray(a) && a.length === FLOW.length).length} / ${students().length} 人`),
-  pairs: s => chip(`已分成 ${groupsList().length} 組`),
-  roles: s => { const r = resp('roles'); return chip(`A 同學 <b>${vals(r).filter(v => v === 1).length}</b> 人　B 同學 <b>${vals(r).filter(v => v === 2).length}</b> 人`, 'center'); },
   video: s => newsShell(),
-  game: s => { const gm = R.game || {}, l = students(); return chip(`已逃出 <b>${l.filter(x => gm[x.id]?.escaped).length}</b> / ${l.length} 人　開始玩 ${l.filter(x => gm[x.id]).length} 人`); },
-  proposal: s => `<div class="cv-hl" style="top:${HL_Y[s.hl]}px">▶︎</div>` + chip(`已動筆 ${groupsList().filter(g => PROP_FIELDS.some(f => (G(g).proposal || {})[f.k])).length} / ${groupsList().length} 組`),
-  compare: s => `<div class="cv-hl" style="top:${HL_Y[s.hl]}px">▶︎</div>` + chip(`已找到改進處 ${groupsList().filter(g => vals(G(g).compare).length).length} / ${groupsList().length} 組`),
-  decorate: s => `<div class="cv-hl" style="top:${HL_Y[s.hl]}px">▶︎</div>` + chip(`已畫圖 ${groupsList().filter(g => (G(g).proposal || {}).img).length} / ${groupsList().length} 組`),
-  peer: s => chip(`已給回饋 ${groupsList().filter(g => Object.keys(G(g).feedback || {}).length).length} / ${groupsList().length} 組收到`),
-  revise: s => chip(`已修改 ${groupsList().filter(g => G(g).revise).length} / ${groupsList().length} 組`),
+  proposal: hl, compare: hl, decorate: hl,
 };
 // 按「看結果」後跳出的結果面板
 const PANEL = {
   join: s => `<div class="roster" style="width:100%">${students().map(x => `<span>${x.group ? `<b>${x.group}</b>｜` : ''}${esc(x.name)}</span>`).join('') || '<span class="off">等待同學加入⋯</span>'}</div>`,
   reason: s => V.reason(s),
-  think: s => wall(vals(resp(s.id)).filter(Boolean).map(esc)),
-  pairs: s => V.pairs(s), share: s => V.share({ ...s, id: '_' }), sort: s => V.sort(s), game: s => V.game(s),
+  think: s => cloudBox(cloudData(flatAnswers(resp(s.id)))),
+  pairs: s => V.pairs(s),
+  share: s => { const notes = resp('video'), by = { 1: [], 2: [] }; for (const [id, o] of ents(notes)) by[resp('roles')[id] === 2 ? 2 : 1].push(...vals(o));
+    return `<div class="cloud2"><div><h3>A 同學｜經過哪些地方</h3>${cloudBox(cloudData(by[1]))}</div><div><h3>B 同學｜誰或什麼機器在處理</h3>${cloudBox(cloudData(by[2]))}</div></div>`; }, sort: s => V.sort(s), game: s => V.game(s),
   proposal: s => V.proposal(s), compare: s => V.compare(s), decorate: s => V.decorate(s), peer: s => V.peer(s), revise: s => V.revise(s),
-  exit: s => { const r = ents(resp(s.id)).filter(([, v]) => v && v.can); return wall(r.slice(-16).map(([id, v]) => `我可以 <b style="color:var(--red)">${esc(v.can)}</b><small style="font-size:16px;color:#777">　因為${esc(v.why || '⋯')}</small>`)); },
+  exit: s => cloudBox(cloudData(vals(resp(s.id)).map(v => v && v.can))),
 };
 
 function wall(items, empty = '等待同學作答⋯') {
@@ -190,6 +199,10 @@ const revealed = s => !!(st().reveal || {})[s.id];
 const TG = makeTeacher({ $, db, path: P, state: st, menu: () => R.meta.menu || DEFAULT_MENU, resp: () => resp('tg'), count: () => students().length, now, secs: () => R.meta.secs || 15 });
 const NV = makeNews({ $, db, path: P, state: st, resp: () => resp('clip'), count: () => students().length });
 const V = {
+  story: s => `<div class="sty"><div class="sty-hearts" id="styH">${Array.from({ length: 6 }, (_, k) => `<i class="${k < (s.drain ? 6 : (s.hearts || 1)) ? 'on' : ''}"></i>`).join('')}</div>
+    <div class="sty-mission hidden" id="styM"><small>${s.m === 7 ? '' : '新任務'}</small>${esc(MISSIONS[s.m])}</div>
+    <img class="sty-mascot" id="styFace" src="story/${s.lines[0].f}.png" alt="剩結食">
+    <div class="sty-box" id="styBox"><div class="sty-name">剩結食</div><div class="sty-text" id="styText"></div><div class="sty-next">▼ 點一下對話框跳到下一句</div></div></div>`,
   trash: s => teacherShell(),
   cover: s => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;position:relative">
       <div class="pixtitle" style="font-size:140px">BANG！</div>
@@ -275,7 +288,7 @@ const V = {
         <button class="btn" id="draftBtn">${rv ? '已公布參考草稿 ✔︎' : '公布參考草稿'}</button></div>
       <div class="gamegrid">${list.map(x => { const g = gm[x.id] || {}, cl = (g.clues || []).filter(c => c !== 'cv').length, u = g.unlocked || {};
         return `<div class="gs"><b>${x.group ? x.group + '｜' : ''}${esc(x.name)}</b><div class="st">
-          <em class="${cl >= 8 ? 'ok' : ''}">線索 ${cl}/8</em><em class="${u[1] ? 'ok' : ''}">鎖1</em><em class="${u[2] ? 'ok' : ''}">鎖2</em>
+          <em class="${cl >= 4 ? 'ok' : ''}">線索 ${cl}</em><em class="${u[1] ? 'ok' : ''}">鎖1</em><em class="${u[2] ? 'ok' : ''}">鎖2</em>
           <em class="${g.escaped ? 'ok' : ''}">${g.escaped ? '逃出' : g.timeUp ? '時間到' : g.left != null ? fmtTime(g.left) : '未開始'}</em></div></div>`; }).join('')}</div></div>`;
   },
   proposal: s => gallery(g => { const p = G(g).proposal || {}; return PROP_FIELDS.map(f => `<div style="font-size:18px;margin-top:4px"><b>${f.t.slice(3, 8)}</b> ${p[f.k] ? '✅' : '⬜'} <span class="small">${esc((p[f.k] || '').slice(0, 26))}</span></div>`).join(''); }),
@@ -319,6 +332,26 @@ function zoomView() {
     <button class="btn" id="zClose" style="position:absolute;right:20px;top:16px">關閉 ✕</button></div></div>`;
 }
 
+let storyT = [];
+function stopStory() { storyT.forEach(t => { clearTimeout(t); clearInterval(t); }); storyT = []; }
+function runStory(s) {
+  const box = $('#styText'), face = $('#styFace'); if (!box) return;
+  let li = 0, typing = false, full = '';
+  const show = i => {
+    stopStory(); li = i; const L = s.lines[i]; full = L.t; typing = true;
+    face.src = `story/${L.f}.png`; face.className = 'sty-mascot'; void face.offsetWidth; face.classList.add(['shock', 'cry'].includes(L.f) ? 'shake' : 'bob');
+    sfx('blip', .25); let k = 0; box.textContent = '';
+    const iv = setInterval(() => { box.textContent = full.slice(0, ++k); if (k >= full.length) { clearInterval(iv); finish(); } }, 55); storyT.push(iv);
+  };
+  const finish = () => {
+    typing = false; box.textContent = full;
+    if (s.drain && li === 1) $$('#styH i.on').slice(1).reverse().forEach((h, k) => storyT.push(setTimeout(() => { h.classList.remove('on'); h.classList.add('lost'); sfx('blip', .3); }, k * 350)));
+    if (li < s.lines.length - 1) storyT.push(setTimeout(() => show(li + 1), 2200));
+    else storyT.push(setTimeout(() => { $('#styM').classList.remove('hidden'); sfx(s.m === 7 ? 'win' : 'clue', .5); if (s.m === 7) $$('#styH i').forEach(h => h.classList.add('on')); }, 700));
+  };
+  $('#styBox').onclick = () => { if (typing) { stopStory(); finish(); } else if (li < s.lines.length - 1) show(li + 1); else { stopStory(); $('#styM').classList.remove('hidden'); } };
+  show(0);
+}
 function bind(s) {
   $$('#stage [data-g]').forEach(c => c.onclick = () => { zoomG = c.dataset.g; render(); });
   const z = $('#zClose'); if (z) z.onclick = () => { zoomG = null; render(); };
@@ -329,7 +362,7 @@ function bind(s) {
 }
 
 function exportCSV() {
-  const menu = R.meta.menu || DEFAULT_MENU, rows = [['組別', '姓名', ...menu.map(d => '喜歡-' + d), '最容易倒掉', '原因', '角色', '影片筆記', '排序', '資料題回答', ...CLIP.cps.map((c, i) => c.open ? '新聞-我們可以做什麼' : '新聞猜猜看' + (i + 1)), '遊戲-逃出', '遊戲-第一關', '遊戲-第二關', '出場券-我可以', '出場券-因為', ...TF.map((_, i) => '是非' + (i + 1)), ...SELF.map((_, i) => '自評' + (i + 1))]];
+  const menu = R.meta.menu || DEFAULT_MENU, rows = [['組別', '姓名', ...menu.map(d => '投票-' + d), '最容易倒掉', '原因', '角色', '影片筆記', '排序', '資料題回答', ...CLIP.cps.map((c, i) => c.open ? '新聞-我們可以做什麼' : '新聞猜猜看' + (i + 1)), '遊戲-逃出', '遊戲-第一關', '遊戲-第二關', '出場券-我可以', '出場券-因為', ...TF.map((_, i) => '是非' + (i + 1)), ...SELF.map((_, i) => '自評' + (i + 1))]];
   for (const x of students()) {
     const tg = resp('tg'), rs = resp('reason')[x.id] || {}, g = (R.game || {})[x.id] || {}, ex = resp('exit')[x.id] || {}, sf = resp('self')[x.id] || {};
     const rec = l => { const r = (g.rec || {})[l]; return r ? `${r.choice}｜線索:${(r.clues || []).map(c => CLUE_NAMES[c] || c).join('、')}｜困難:${r.diff || ''}${r.extra ? '｜' + r.extra : ''}` : ''; };

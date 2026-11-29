@@ -316,3 +316,102 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .cv .nv{position:absolute;left:290px;top:168px;width:1290px;height:640px}
 .cv .nv-side{width:250px}
 .wall span,.roster span,.gcard,.gs,.gallery figure{border-color:#111}
+/* 老師投影：投影片外面留黑邊，不要再出現天空草地，避免看起來像「簡報裡面還有簡報」 */
+.t-app{background:#111}
+.t-stagewrap{background:#111}
+.t-stage{box-shadow:0 0 0 2px #000}
+
+/* 投影：簡報外圍改成黑邊，不會像「簡報裡還有簡報」 */
+.t-app,.t-stagewrap{background:#000}
+.t-stage{box-shadow:0 0 0 1px #000}
+.cv-qrsmall{position:absolute;right:40px;bottom:96px;width:170px;text-align:center;background:#fff;border:5px solid #111;padding:8px;font-size:20px;font-weight:900}
+.cv-qrsmall img{display:block;width:100%;aspect-ratio:1;image-rendering:pixelated}
+
+/* ======== 修正：不重疊、不擋內容 ======== */
+.t-stagewrap{background:#111}
+.bar-st{background:#ffcf4a;color:#111;padding:2px 10px;font-weight:900}
+.bar-st b{color:#c62828}
+.cv-qr{left:1001px;top:300px;width:340px;height:340px}
+.cv-code{position:absolute;left:958px;width:426px;top:652px;text-align:center;font-size:34px;font-weight:900;color:#111}
+.cv-code b{color:var(--red);letter-spacing:.12em;font-size:44px}
+/* 廚餘桶投票：左邊面板改成由上往下排，文字不互相壓到 */
+.tg-left{display:flex;flex-direction:column;padding:12px 26px 16px;height:520px}
+.tg-dish{position:relative;top:auto;left:auto;right:auto;height:250px;flex:none}
+.tg-plate{top:150px;height:80px;width:340px;margin-left:-170px}
+#tgImg{width:200px;height:200px}
+.tg-name{margin-top:2px;font-size:44px}
+.tg-verdict{top:40px}
+.tg-meter{position:static;margin-top:auto}
+.tg-bar em span{bottom:auto;top:-34px;left:auto;right:8px;transform:none}
+.tg-lbl{margin-bottom:12px;padding-right:110px}
+.tg-ctrl{position:static;margin-top:20px}
+.tg-count{top:14px;right:18px;width:104px;height:104px;font-size:60px}
+/* 影片：全螢幕播放，旁邊不放東西 */
+.nv2{position:absolute;inset:0;z-index:2}
+.nv2 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;display:none;cursor:pointer}
+.nv2.playing video{display:block}
+.nv2:fullscreen{background:#000}
+.nv2-start{position:absolute;left:0;right:0;top:330px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.nv2-start .btn{font-size:40px;min-height:90px;padding:10px 40px}
+.nv2-start .nv-hint{color:#12355b;text-shadow:none;font-size:26px;font-weight:800}
+.nv2-start .nv-pick{font-size:18px;color:#12355b;text-decoration:underline;cursor:pointer}
+.nv2-ctl{position:absolute;right:20px;bottom:20px;display:none;gap:8px;z-index:3}
+.nv2.playing.ctl .nv2-ctl{display:flex}
+.nv2-ctl button{font:inherit;font-weight:900;font-size:20px;background:rgba(0,0,0,.65);color:#fff;border:2px solid #fff;padding:6px 14px;cursor:pointer}
+.nv2 .nv-ask{left:110px;right:110px;top:150px;bottom:110px;background:#fff}
+.nv2-qbar{position:absolute;right:110px;bottom:24px;display:flex;gap:12px;z-index:6}
+.nv2-qbar .btn{font-size:26px}
+.nv-opt.right{background:#c8e6c9;outline:5px solid var(--green)}
+.nv-ans{color:var(--green);font-size:28px}
+.tg-dish{height:228px}
+#tgImg{width:186px;height:186px}
+.tg-plate{top:134px;height:72px}
+.tg-name{font-size:40px}
+.tg-bar em span{top:auto;bottom:-34px;left:50%;right:auto;transform:translateX(-50%);font-size:18px}
+.tg-lbl{padding-right:0;margin-bottom:8px}
+.tg-ctrl{margin-top:40px}
+.cv-panel{top:178px}
+.nv2 .nv-ask{top:178px}
+
+/* ======== 主線劇情：剩結食 ======== */
+.t-stage.story{padding:0}
+.sty{position:absolute;inset:0}
+.sty-hearts{position:absolute;left:120px;top:80px;display:flex;gap:10px}
+.sty-hearts i{width:48px;height:42px;background:url(../story/heart.png) center/contain no-repeat;filter:grayscale(1) brightness(1.6) opacity(.45);transition:filter .3s,transform .3s}
+.sty-hearts i.on{filter:none}
+.sty-hearts i.lost{animation:hLost .5s}
+@keyframes hLost{40%{transform:scale(1.5) rotate(-15deg)}100%{transform:scale(1)}}
+.sty-mission{position:absolute;left:520px;right:60px;top:56px;transform:rotate(-1.5deg);white-space:normal!important;background:#ffcf4a;border:6px solid #111;box-shadow:8px 8px 0 rgba(0,0,0,.25);padding:8px 26px;font-size:34px;font-weight:900;animation:tgPop .5s cubic-bezier(.3,1.6,.5,1)}
+.sty-mission small{display:block;font-size:22px;color:#c62828}
+.sty-mascot{position:absolute;left:50%;top:190px;width:360px;height:360px;margin-left:-180px;image-rendering:pixelated;filter:drop-shadow(0 14px 0 rgba(0,0,0,.18))}
+.sty-mascot.bob{animation:styBob 1.2s ease-in-out infinite}
+.sty-mascot.shake{animation:styShake .25s linear 6}
+@keyframes styBob{50%{transform:translateY(-16px)}}
+@keyframes styShake{25%{transform:translateX(-12px) rotate(-5deg)}75%{transform:translateX(12px) rotate(5deg)}}
+.sty-box{position:absolute;left:150px;right:150px;bottom:40px;min-height:200px;background:#fff;border:7px solid #111;box-shadow:10px 10px 0 rgba(0,0,0,.25);padding:34px 40px 26px;cursor:pointer}
+.sty-name{position:absolute;left:30px;top:-30px;background:#e53935;color:#fff;font-weight:900;font-size:30px;padding:4px 22px;border:5px solid #111}
+.sty-text{font-size:44px;font-weight:900;line-height:1.4;min-height:124px}
+.sty-next{position:absolute;right:22px;bottom:10px;font-size:18px;color:#999;animation:nvBlink 1s steps(2) infinite}
+/* 學生端劇情卡 */
+.sts{text-align:center}
+.sts-face{width:180px;height:180px;image-rendering:pixelated;animation:styBob 1.2s ease-in-out infinite}
+.sts-bubble{position:relative;background:#fff;border:4px solid #111;padding:12px 16px;font-weight:800;text-align:left;margin:6px 0 14px}
+.sts-mission{background:#ffcf4a;border:5px solid #111;padding:10px;font-size:22px;font-weight:900}
+.sts-mission small{display:block;font-size:15px;color:#c62828}
+.mis{font-size:14px;color:#ffcf4a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46vw}
+/* 開場投票三個選項 */
+.tgs-btns.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tgs-btns.three button{font-size:54px}
+.tgs-btns.three button span{font-size:22px}
+.tgs-some.on{background:#ffe082;box-shadow:inset 0 0 0 5px #f39c12}
+/* 文字雲 */
+.cloud{position:relative;width:100%;height:100%;min-height:200px;overflow:hidden}
+.cloud span{position:absolute;font-weight:900;line-height:1.1;white-space:nowrap;animation:tgPop .5s cubic-bezier(.3,1.6,.5,1) both;cursor:default}
+.cloud .cloud-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#999;font-size:28px;font-weight:800}
+.cloud.sm{height:260px;min-height:0;background:#fff;border:4px solid #111}
+.cloud.sm .cloud-empty{font-size:16px}
+.cloud2{display:grid;grid-template-columns:1fr 1fr;gap:20px;width:100%;height:100%}
+.cloud2>div{display:flex;flex-direction:column;border:4px solid #111;padding:10px 14px}
+.cloud2 h3{font-size:26px;margin-bottom:6px}
+.cl-h{font-size:18px;margin:14px 0 6px}
+.nv-ask .cloud{flex:1}
