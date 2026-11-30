@@ -7,7 +7,6 @@ export const CLIP = {
     { q: '影片說，全台灣「每天」平均要清運多少公噸的廚餘？', opts: ['約 14 公噸', '約 145 公噸', '約 1459 公噸', '約 14590 公噸'], a: 2, after: '每天平均 1459 公噸！' },
     { q: '每天還有 735 公噸廚餘要找地方處理，大約和幾頭大象一樣重？', opts: ['7 頭', '47 頭', '147 頭', '1470 頭'], a: 2, after: '約 147 頭大象！也能裝滿 7 座標準游泳池。' },
     { q: '送進焚化爐的垃圾裡，大約有多少是廚餘？', opts: ['約一成', '約三成', '約五成', '約九成'], a: 1, after: '約三成！廚餘水分多，會讓焚化爐燒不完全。' },
-    { q: '小朋友，我們可以做些什麼呢？', open: true },
   ],
 };
 
@@ -78,7 +77,7 @@ export function makeTeacher(ctx) {
       let h;
       if (cp.open) h = `<div class="nv-tag">最後的問題</div><div class="nv-q">${esc(cp.q)}</div>${cloudBox(cloudData(vals(r)))}<div class="nv-cnt">已回答 ${vs.filter(Boolean).length} / ${n} 人</div>`;
       else { const cnt = cp.opts.map((_, j) => vs.filter(x => x === j).length), mx = Math.max(1, ...cnt), rv = c.phase === 'reveal', ok = cnt[cp.a];
-        h = `<div class="nv-tag">影片問答 ${c.cp + 1} / ${CLIP.cps.length - 1}</div><div class="nv-q">${esc(cp.q)}</div><div class="nv-opts">${cp.opts.map((o, j) => `<div class="nv-opt ${rv && j === cp.a ? 'right' : ''}"><span class="nv-l">${'ABCD'[j]}</span><span class="nv-o">${esc(o)}</span><span class="nv-b"><i style="width:${cnt[j] / mx * 100}%"></i></span><b>${cnt[j]}</b></div>`).join('')}</div>
+        h = `<div class="nv-tag">影片問答 ${c.cp + 1} / ${CLIP.cps.length - 1}</div><div class="nv-q">${esc(cp.q)}</div><div class="nv-opts">${cp.opts.map((o, j) => `<div class="nv-opt ${rv && j === cp.a ? 'right' : ''}"><span class="nv-l">${'ABCD'[j]}</span><span class="nv-o">${esc(o)}</span>${rv ? `<span class="nv-b"><i style="width:${cnt[j] / mx * 100}%"></i></span><b>${cnt[j]}</b>` : ''}</div>`).join('')}</div>
           <div class="nv-cnt">${rv ? `<span class="nv-ans">✔︎ ${esc(cp.after)}　全班 ${ok} / ${vs.length} 人答對！</span>` : `已作答 ${vs.length} / ${n} 人`}</div>`; }
       if (ask._h !== h) { ask.innerHTML = h; ask._h = h; ask.classList.remove('hidden'); layoutClouds(ask); }
       ask.classList.remove('hidden');
@@ -101,5 +100,5 @@ export function studentView(c, mine, allMine) {
   if (c.phase === 'ask') return `<div class="nvs"><div class="nvs-tag">影片問答</div><div class="s-q">${esc(cp.q)}</div><div class="nvs-opts">${cp.opts.map((o, j) => `<button class="opt ${mine === j ? 'on' : ''}" data-j="${j}"><b>${'ABCD'[j]}</b>　${esc(o)}</button>`).join('')}</div><p class="small" style="text-align:center">答案揭曉前都可以改</p>${badgeRow}</div>`;
   // reveal
   const ok = mine === cp.a;
-  return `<div class="nvs"><div class="nvs-res ${ok ? 'ok' : 'no'}">${mine === undefined || mine === null ? '😶 這題沒有作答' : ok ? '🎉 答對了！獲得情報徽章' : '😮 差一點！'}</div><p class="s-q" style="text-align:center">${esc(cp.after)}</p>${badgeRow}<p class="small" style="text-align:center">看大螢幕，等老師出下一題⋯</p></div>`;
+  return `<div class="nvs"><div class="nvs-res ${ok ? 'ok' : 'no'}">${mine === undefined || mine === null ? '😶 這題沒有作答' : ok ? '🎉 答對了！特攻隊 +12 分' : '😮 差一點！'}</div><p class="s-q" style="text-align:center">${esc(cp.after)}</p>${badgeRow}<p class="small" style="text-align:center">看大螢幕，等老師出下一題⋯</p></div>`;
 }

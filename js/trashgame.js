@@ -120,10 +120,11 @@ export function makeTeacher(ctx) {
       $('#tgImg').className = ''; void $('#tgImg').offsetWidth; $('#tgImg').className = 'pop'; SND.pop();
     }
     const { like, dis } = i >= 0 ? tally(ctx.resp(), i) : { like: 0, dis: 0 };
-    $('#tgLike').textContent = like; $('#tgDis').textContent = dis;
+    const hide = t.phase === 'vote';   // 投票中先不公布大家的答案
+    $('#tgLike').textContent = hide ? '？' : like; $('#tgDis').textContent = hide ? '？' : dis;
     $('#tgVoted').textContent = n ? `已投 ${like + dis} / ${n} 人` : '等待同學加入⋯';
-    $('#tgDisBar').style.width = (n ? Math.min(100, dis / n * 100) : 0) + '%';
-    $('#tgDisBar').classList.toggle('over', n > 0 && dis >= thr);
+    $('#tgDisBar').style.width = (hide || !n ? 0 : Math.min(100, dis / n * 100)) + '%';
+    $('#tgDisBar').classList.toggle('over', !hide && n > 0 && dis >= thr);
     $('#tgThr').style.left = (n ? thr / n * 100 : 25) + '%'; $('#tgThrTxt').textContent = `${thr} 人就丟`;
     // 倒數
     const c = $('#tgCount');

@@ -442,3 +442,45 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .sty-cnt{font-size:22px}
 .t-stage.story .sty-mascot{left:120px;width:300px;height:300px;top:160px}
 .t-stage.story .sty-mission{left:460px;max-width:420px;top:30px;font-size:28px}
+
+/* 積分 */
+.sc{background:#ffcf4a;color:#111;padding:2px 10px;font-weight:900;white-space:nowrap}
+.scoreboard{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.sb-box{background:#fff;border:8px solid #111;box-shadow:12px 12px 0 rgba(0,0,0,.3);width:min(900px,100%);max-height:100%;overflow:auto;padding:22px 30px;text-align:center}
+.sb-box h2{font-size:40px}
+.sb-list{margin:14px 0}
+.sb-row{display:grid;grid-template-columns:56px 260px minmax(0,1fr) 70px;gap:12px;align-items:center;padding:8px 10px;border-bottom:3px dashed #e3cfa3;text-align:left;font-size:24px;font-weight:900}
+.sb-row b{font-size:32px;text-align:center}
+.sb-row small{display:block;font-size:15px;color:#7a5a3a;font-weight:700}
+.sb-row i{height:26px;border:3px solid #111;background:#eee;display:block}.sb-row em{display:block;height:100%;background:#52beff;transition:width .5s}
+.sb-row.top0{background:#fff4c2}.sb-row.top0 em{background:#ffb300}
+.sb-row strong{font-size:32px;text-align:right}
+.sty-opt.hide{grid-template-columns:1fr}
+
+/* 小怪獸積分 */
+.mon{filter:drop-shadow(2px 0 0 #222) drop-shadow(-2px 0 0 #222) drop-shadow(0 2px 0 #222) drop-shadow(0 -2px 0 #222)}
+.sb-box{width:min(1180px,100%);text-align:left}
+.sb-head{display:flex;justify-content:space-between;align-items:center}
+.sb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-top:12px}
+.sb-card{position:relative;border:5px solid #111;background:#eaf6ff;padding:12px;text-align:center}
+.sb-card.lead{background:#fff4c2;box-shadow:0 0 0 5px #ffb300 inset}
+.sb-card.lvup .sb-mon{animation:tgPop .7s cubic-bezier(.3,1.8,.5,1)}
+.sb-mon .mon{animation:styBob 1.4s ease-in-out infinite}
+.sb-medal{position:absolute;left:8px;top:4px;font-size:34px}
+.sb-lv{position:absolute;right:8px;top:8px;background:#111;color:#ffd43b;font-weight:900;padding:0 8px}
+.sb-card h3{font-size:24px;margin-top:4px}
+.sb-names{font-size:14px;color:#555;min-height:1.4em}
+.sb-total{font-size:52px;font-weight:900;line-height:1.1}
+.sb-split{font-size:13px;color:#777}
+.sb-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.sb-btns button{font:inherit;font-weight:900;font-size:20px;padding:8px 0;border:3px solid #111;background:#ffcf4a;cursor:pointer}
+.sb-btns button:first-child{background:#e9ecef}
+.sb-btns button:active{transform:translateY(2px)}
+.sb-float{position:fixed;z-index:40;transform:translateX(-50%);font-size:56px;font-weight:900;color:#2b8a3e;text-shadow:3px 3px 0 #fff;pointer-events:none;animation:sbUp .9s ease-out forwards}
+.sb-float.neg{color:#c92a2a}
+@keyframes sbUp{to{transform:translate(-50%,-90px);opacity:0}}
+.sc{display:inline-flex;align-items:center;gap:6px}
+.sc .mon{filter:none}
+.sc.bump{animation:tgPop .5s cubic-bezier(.3,1.8,.5,1)}
+
+.paper{background:#fff3bf;border:4px dashed #111;padding:12px 14px;font-weight:800;font-size:20px;margin:6px 0 12px}

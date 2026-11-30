@@ -2,6 +2,7 @@ import { connectDB } from './db.js';
 import { $, $$, esc, nl, QS, vals, ents, roomCode, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, csvDownload, fmtTime, cloudData, flatAnswers, cloudBox, layoutClouds } from './common.js';
 import { teacherShell, makeTeacher, tally, foodImg } from './trashgame.js';
 import { teacherShell as newsShell, makeTeacher as makeNews, CLIP } from './newsclip.js';
+import { groupScores, monsterSVG, levelOf } from './score.js';
 import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS } from './content.js';
 
 const db = await connectDB();
@@ -59,7 +60,7 @@ function stepInPage() {
   if (s.kind === 'story') return storyCtl.next ? storyCtl.next() : false;
   if (s.kind === 'trash') { const ph = (st().tg || {}).phase || 'idle'; if (ph === 'boom') return true; const b = vis('#tgStart') || vis('#tgSettle') || vis('#tgNext'); if (b) { b.click(); return true; } return false; }
   if (s.kind === 'video') { const ph = (st().clip || {}).phase || 'intro'; if (ph === 'done') return false; if (ph === 'play') return true; const b = vis('#nvPlay') || vis('#nvGo') || vis('#nvNext'); if (b) { b.click(); return true; } return false; }
-  if (s.kind === 'tf') { const t = st().tf || { i: 0, show: false }; if (!t.show) { db.update(P() + '/state/tf', { i: t.i || 0, show: true }); return true; } if ((t.i || 0) < TF.length - 1) { db.set(P() + '/state/tf', { i: (t.i || 0) + 1, show: false }); return true; } return false; }
+  if (s.kind === 'tf') { const t = st().tf || { i: 0, show: false }; if (!t.show) { db.update(P() + '/state/tf', { i: t.i || 0, show: true }); db.set(`${P()}/state/tfDone/${t.i || 0}`, true); return true; } if ((t.i || 0) < TF.length - 1) { db.set(P() + '/state/tf', { i: (t.i || 0) + 1, show: false }); return true; } return false; }
   return false;
 }
 const next = () => { if (!stepInPage()) go(idx() + 1); };
@@ -72,9 +73,37 @@ addEventListener('keydown', e => {
 });
 $('#revealBtn').onclick = () => {
   const s = cur();
-  if (s.kind === 'tf') { const t = st().tf || { i: 0, show: false }; db.update(P() + '/state/tf', { i: t.i || 0, show: !t.show }); return; }
+  if (s.kind === 'tf') { const t = st().tf || { i: 0, show: false }; db.update(P() + '/state/tf', { i: t.i || 0, show: !t.show }); if (!t.show) db.set(`${P()}/state/tfDone/${t.i || 0}`, true); return; }
   db.set(`${P()}/state/reveal/${s.id}`, !(st().reveal || {})[s.id]);
 };
+let sbOpen = false, sbPrev = {};
+function drawScore() {
+  const el = $('#scoreBoard'); if (!sbOpen) { el.classList.add('hidden'); return; }
+  const gs = groupScores(R), byG = [...gs].sort((a, b) => a.g - b.g), rank = {}; gs.forEach((g, k) => rank[g.g] = k);
+  const sig = JSON.stringify(byG.map(g => [g.g, g.total, g.members.map(m => m.name)]));
+  if (el._sig !== sig) {
+    el._sig = sig;
+    el.innerHTML = `<div class="sb-box"><div class="sb-head"><h2>🏆 午餐特攻隊・小怪獸積分</h2><button class="btn" id="sbX">關閉 ✕</button></div>
+      <p class="small">點小怪獸下面的按鈕直接加分（回答得好、合作、發表都可以加）。平板答題：作答 +2、答對 +10；密室逃脫：開一道鎖 +20、逃出 +30。每 30 分升一級！</p>
+      <div class="sb-grid">${byG.map(g => `<div class="sb-card ${rank[g.g] === 0 && g.total > 0 ? 'lead' : ''}" data-g="${g.g}">
+        ${rank[g.g] < 3 && g.total > 0 ? `<span class="sb-medal">${['🥇', '🥈', '🥉'][rank[g.g]]}</span>` : ''}
+        <div class="sb-mon">${monsterSVG(g.g, g.total, 120)}</div><div class="sb-lv">Lv.${levelOf(g.total)}</div>
+        <h3>第 ${g.g} 組</h3><p class="sb-names">${g.members.map(m => esc(m.name)).join('、')}</p>
+        <div class="sb-total">${g.total}</div><p class="sb-split">答題 ${g.auto}・老師加分 ${g.bonus}</p>
+        <div class="sb-btns"><button data-add="-1">－1</button><button data-add="1">＋1</button><button data-add="3">＋3</button><button data-add="5">＋5</button></div></div>`).join('') || '<p>還沒有組別</p>'}</div></div>`;
+    $('#sbX').onclick = () => { sbOpen = false; drawScore(); };
+    $$('#scoreBoard [data-add]').forEach(b => b.onclick = e => {
+      const card = b.closest('.sb-card'), g = card.dataset.g, n = +b.dataset.add, cur = +((R.bonus || {})[g]) || 0;
+      const rc = card.getBoundingClientRect();
+      db.set(`${P()}/bonus/${g}`, cur + n);
+      const f = document.createElement('div'); f.className = 'sb-float' + (n < 0 ? ' neg' : ''); f.textContent = (n > 0 ? '+' : '') + n; f.style.left = (rc.left + rc.width / 2) + 'px'; f.style.top = (rc.top + rc.height * .35) + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 900);
+    });
+    // 升級時小怪獸跳一下
+    byG.forEach(g => { const lv = levelOf(g.total); if (sbPrev[g.g] && lv > sbPrev[g.g]) { const c = $(`#scoreBoard .sb-card[data-g="${g.g}"]`); c && c.classList.add('lvup'); } sbPrev[g.g] = lv; });
+  }
+  el.classList.remove('hidden');
+}
+$('#scoreBtn').onclick = () => { sbOpen = !sbOpen; drawScore(); };
 const pop = id => { for (const p of ['#slideList', '#timerPop', '#morePop']) if (p !== id) $(p).classList.add('hidden'); $(id).classList.toggle('hidden'); };
 $('#listBtn').onclick = () => {
   $('#slideList').innerHTML = SLIDES.map((s, i) => `<button data-i="${i}" class="${i === idx() ? 'on' : ''}">${i + 1}. ${s.act ? `<span class="tag">${s.act}</span> ` : ''}${esc(s.title)}</button>`).join('');
@@ -136,7 +165,7 @@ function render() {
   $('#pageInfo').textContent = `${i + 1} / ${SLIDES.length}　${s.mission ? `🍙 ${MISSIONS[s.mission].split('：')[0]}｜` : ''}${s.title}`;
   const stx = (STATUS[s.kind] || (() => ''))(s);
   $('#countInfo').innerHTML = `${stx ? `<span class="bar-st">${stx}</span>　` : ''}👥 ${n} 人`;
-  const hasPanel = cv ? !!PANEL[s.kind] : ['think', 'sort', 'data', 'tf', 'share', 'exit', 'reason'].includes(s.kind) || (s.kind === 'story' && !!s.q);
+  const hasPanel = cv ? !!PANEL[s.kind] : ['think', 'sort', 'tf', 'share', 'exit', 'reason'].includes(s.kind) || (s.kind === 'story' && !!s.q);
   $('#revealBtn').classList.toggle('hidden', !hasPanel);
   const on = (st().reveal || {})[s.id];
   $('#revealBtn').textContent = s.kind === 'tf' ? ((st().tf || {}).show ? '藏答案' : '揭曉答案')
@@ -159,6 +188,7 @@ function render() {
   if (s.kind === 'trash') TG.sync();
   if (s.kind === 'video') NV.sync();
   if (s.kind === 'story') storySync(s);
+  if (sbOpen) drawScore();
 }
 
 const doneCount = id => Object.keys(resp(id)).length;
@@ -170,17 +200,12 @@ const hl = s => `<div class="cv-hl" style="top:${HL_Y[s.hl]}px">▶︎</div>`;
 const STATUS = {
   story: s => s.q ? `已作答 ${Object.keys(resp(s.id)).length}/${students().length}` : '',
   cover: s => `教室代碼 <b>${code}</b>`, join: s => `代碼 <b>${code}</b>`,
-  reason: ans, think: s => `已作答 ${Object.keys(resp(s.id)).length}/${students().length}・${flatAnswers(resp(s.id)).length} 個關鍵字`, exit: ans, data: ans, self: ans,
+  reason: ans, think: s => `已作答 ${Object.keys(resp(s.id)).length}/${students().length}・${flatAnswers(resp(s.id)).length} 個關鍵字`, exit: ans, self: ans,
   share: s => `已記下線索 ${vals(resp('video')).flatMap(x => vals(x)).length} 筆`,
   sort: s => `已送出 ${vals(resp('sort')).filter(a => Array.isArray(a) && a.length === FLOW.length).length}/${students().length}`,
   pairs: s => `已分成 ${ngroups()} 組`,
   roles: s => { const r = resp('roles'); return `A 同學 ${vals(r).filter(v => v === 1).length}・B 同學 ${vals(r).filter(v => v === 2).length}`; },
   game: s => { const gm = R.game || {}, l = students(); return `已逃出 ${l.filter(x => gm[x.id]?.escaped).length}/${l.length}・開始玩 ${l.filter(x => gm[x.id]).length}`; },
-  proposal: s => `已動筆 ${groupsList().filter(g => PROP_FIELDS.some(f => (G(g).proposal || {})[f.k])).length}/${ngroups()} 組`,
-  compare: s => `已找到改進處 ${groupsList().filter(g => vals(G(g).compare).length).length}/${ngroups()} 組`,
-  decorate: s => `已畫圖 ${groupsList().filter(g => (G(g).proposal || {}).img).length}/${ngroups()} 組`,
-  peer: s => `收到回饋 ${groupsList().filter(g => Object.keys(G(g).feedback || {}).length).length}/${ngroups()} 組`,
-  revise: s => `已修改 ${groupsList().filter(g => G(g).revise).length}/${ngroups()} 組`,
 };
 // Canva 頁面上只放必要的東西：QR Code、提示箭頭、影片
 const OV = {
@@ -199,7 +224,7 @@ const PANEL = {
   pairs: s => V.pairs(s),
   share: s => { const notes = resp('video'), by = { 1: [], 2: [] }; for (const [id, o] of ents(notes)) by[resp('roles')[id] === 2 ? 2 : 1].push(...vals(o));
     return `<div class="cloud2"><div><h3>A 同學｜經過哪些地方</h3>${cloudBox(cloudData(by[1]))}</div><div><h3>B 同學｜誰或什麼機器在處理</h3>${cloudBox(cloudData(by[2]))}</div></div>`; }, sort: s => V.sort(s), game: s => V.game(s),
-  proposal: s => V.proposal(s), compare: s => V.compare(s), decorate: s => V.decorate(s), peer: s => V.peer(s), revise: s => V.revise(s),
+  peer: s => V.peer(s),
   exit: s => cloudBox(cloudData(vals(resp(s.id)).map(v => v && v.can))),
 };
 
@@ -289,10 +314,9 @@ const V = {
         <div class="box t-card" style="padding:18px 24px">每一個步驟，都要花費 <b class="hl">人力、油料與經費</b>。步驟愈多，消耗愈多資源。</div>`
       : `<div class="flowline">${[...FLOW].sort(() => .5 - Math.random()).sort((a, b) => hashStr(a) - hashStr(b)).map(f => `<span>${f}</span>`).join('')}</div><div class="t-card" style="color:#eaf6dc">按「揭曉」公布正確流程</div>`}</div>`;
   },
-  data: s => `<div class="box" style="flex:1.2;padding:20px 26px"><span class="tag">${MOCK_NOTE}</span>
+  data: s => `<div class="box" style="flex:1;padding:20px 26px"><span class="tag">${MOCK_NOTE}</span>
       <table class="tbl" style="margin-top:12px">${DATA_ROWS.map(([a, b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table>
-      <div class="t-card" style="margin-top:14px">${DATA_Q.map(q => `▶︎ ${q}`).join('<br>')}</div></div>
-    <div style="flex:1;display:flex;flex-direction:column;gap:12px">${revealed(s) ? wall(vals(resp(s.id)).filter(Boolean).map(esc)) : answered(s.id)}</div>`,
+      <div class="t-card" style="margin-top:14px">${DATA_Q.map(q => `▶︎ ${q}`).join('<br>')}</div></div>`,
   game: s => {
     const list = students(), gm = R.game || {};
     const done = list.filter(x => gm[x.id]?.escaped).length, rv = !!(st().reveal || {}).draft;
@@ -310,9 +334,8 @@ const V = {
   decorate: s => `<div class="gallery">${groupsList().map(g => { const p = G(g).proposal || {}; return `<figure data-g="${g}">${p.img ? `<img src="${p.img}" alt="第 ${g} 組插圖">` : '<div style="aspect-ratio:8/5;display:flex;align-items:center;justify-content:center;font-size:22px;color:#999">繪製中⋯</div>'}<figcaption>第 ${g} 組：${esc(p.slogan || '')}</figcaption></figure>`; }).join('')}</div>`,
   peer: s => { const gl = groupsList(), seen = new Set(), pairs = [];
     for (const g of gl) { const q = partnerGroup(g, gl); if (q && !seen.has(g)) { pairs.push([g, q]); seen.add(g); seen.add(q); } }
-    return `<div class="groups">${pairs.map(([a, b]) => `<div class="gcard"><h3>第 ${a} 組 ⇄ 第 ${b} 組</h3>
-      收到回饋：${a} 組 ${Object.keys(G(a).feedback || {}).length} 則、${b} 組 ${Object.keys(G(b).feedback || {}).length} 則</div>`).join('')}</div>
-      <div class="box t-card" style="position:absolute;left:56px;right:56px;bottom:40px;padding:14px 22px">提問句型：${['你們小組是根據哪筆資料決定的呢？', '如果發生＿＿，你們會怎麼調整？'].map(esc).join('　／　')}</div>`; },
+    return `<div style="width:100%"><div class="groups">${pairs.map(([a, b]) => `<div class="gcard" style="text-align:center;font-size:30px"><b>第 ${a} 組 ⇄ 第 ${b} 組</b></div>`).join('') || '<p>還沒有組別</p>'}</div>
+      <div class="t-card" style="margin-top:20px">交換紙本提案單，用便利貼寫：① 一個問題（你們小組是根據哪筆資料決定的呢？／如果發生＿＿，你們會怎麼調整？）② 一個建議</div></div>`; },
   revise: s => `<div class="wall" style="width:100%">${groupsList().map(g => { const r = G(g).revise; return r ? `<span style="font-size:24px">第 ${g} 組：我們把 <b>${esc(r.from)}</b> 改成 <b>${esc(r.to)}</b>，因為 ${esc(r.why)}</span>` : ''; }).join('') || '<span>等待各組修改⋯</span>'}</div>`,
   exit: s => { const r = ents(resp(s.id)).filter(([, v]) => v && v.can);
     return `<div style="flex:1;display:flex;flex-direction:column;gap:14px"><div class="box t-card" style="padding:14px 22px">下次吃營養午餐時，我可以＿＿＿。這樣能減少廚餘，因為＿＿＿。</div>
@@ -323,7 +346,7 @@ const V = {
       <div class="t-card" style="color:#fff;font-weight:800">第 ${(t.i || 0) + 1} / ${TF.length} 題
         <button class="btn sm" id="tfPrev" ${t.i ? '' : 'disabled'}>上一題</button> <button class="btn sm" id="tfNext" ${(t.i || 0) < TF.length - 1 ? '' : 'disabled'}>下一題</button></div>
       <div class="box t-big" style="padding:30px">${esc(q.q)}</div>
-      <div style="display:flex;gap:28px;justify-content:center">${[['⭕', yes, true], ['❌', no, false]].map(([m, n, a]) => `<div class="box" style="padding:14px 40px;text-align:center;font-size:60px;font-weight:900;${t.show && q.a === a ? 'outline:10px solid var(--gold)' : ''}">${m} ${n}</div>`).join('')}</div>
+      <div style="display:flex;gap:28px;justify-content:center">${[['⭕', yes, true], ['❌', no, false]].map(([m, n, a]) => `<div class="box" style="padding:14px 40px;text-align:center;font-size:60px;font-weight:900;${t.show && q.a === a ? 'outline:10px solid var(--gold)' : ''}">${m} ${t.show ? n : ''}</div>`).join('')}</div>
       ${t.show ? `<div class="box t-card" style="padding:14px 22px"><b class="hl">${q.a ? '⭕ 正確' : '❌ 錯誤'}</b>：${esc(q.why)}</div>` : ''}</div>`; },
   end: s => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;position:relative">
       <div class="pixtitle" style="font-size:90px;text-align:center">恭喜大家<br>今天成功完成任務！</div>
@@ -354,7 +377,8 @@ function storySync(s) {
   const r = vals(resp(s.id)), cnt = s.opts.map((_, j) => r.filter(v => v === j).length), mx = Math.max(1, ...cnt), on = !!(st().reveal || {})[s.id];
   if (!storyAsked && !on) { q.classList.add('hidden'); return; }
   const top = cnt.indexOf(Math.max(...cnt));
-  const h = `<div class="sty-qt">📱 ${esc(s.q)}</div>${s.opts.map((o, j) => `<div class="sty-opt ${on && j === top && r.length ? 'top' : ''}"><span>${esc(o)}</span><i><b style="width:${cnt[j] / mx * 100}%"></b></i><em>${cnt[j]}</em></div>`).join('')}<div class="sty-cnt">已作答 ${r.length} / ${students().length} 人${on ? '' : '　　老師按「揭曉結果」看剩結食怎麼說'}</div>`;
+  const hi = s.a != null ? s.a : top;
+  const h = `<div class="sty-qt">📱 ${esc(s.q)}</div>${s.opts.map((o, j) => `<div class="sty-opt ${on ? '' : 'hide'} ${on && j === hi && r.length ? 'top' : ''}"><span>${'ABCD'[j]}. ${esc(o)}${on && s.a === j ? ' ✔︎' : ''}</span>${on ? `<i><b style="width:${cnt[j] / mx * 100}%"></b></i><em>${cnt[j]}</em>` : ''}</div>`).join('')}<div class="sty-cnt">已作答 ${r.length} / ${students().length} 人${on ? '' : '　　老師按「揭曉結果」看剩結食怎麼說'}</div>`;
   if (q._h !== h) { q.innerHTML = h; q._h = h; } q.classList.remove('hidden');
   if (on && !storyShown) {
     storyShown = true; stopStory();
