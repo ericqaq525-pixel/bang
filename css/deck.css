@@ -598,3 +598,9 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .gg-who{background:#e7f1fb;border:3px solid #111;padding:8px 12px;font-size:19px;font-weight:700;line-height:1.5;margin-top:10px}
 .gg-hint{color:#888;font-size:20px!important;justify-content:center}.gg-hint.go{color:#d6336c;font-size:24px!important}
 .gg-s{font-size:18px;line-height:1.5}.gg-s li{margin:6px 0}
+
+.bz-win{display:flex;align-items:center;gap:24px;background:#fff4c2;border:5px solid #111;padding:10px 20px;margin:8px 0;animation:bzPop .35s cubic-bezier(.3,1.6,.5,1)}
+.bz-big{font-size:56px;font-weight:900;line-height:1.15}
+.bz-go{animation:bzBlink .6s steps(2) infinite}
+@keyframes bzPop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+@keyframes bzBlink{50%{opacity:.35}}

@@ -70,10 +70,11 @@ const next = () => { if (!stepInPage()) go(idx() + 1); };
 $('#nextBtn').onclick = next;
 addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,select')) return;
+  if ((e.key === 'q' || e.key === 'Q') && !e.ctrlKey && !e.metaKey) { e.preventDefault(); startBuzz(); return; }
   if ((bzOpen || !$('#stageBoard').classList.contains('hidden')) && e.key !== 'Escape') return;  // 搶答、台上挑戰開著時，簡報筆不會翻頁
   if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
   if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(idx() - 1); }
-  if (e.key === 'Escape') { zoomG = null; gbOpen = false; sbOpen = false; drawGroups(); drawScore(); $('#stageBoard').classList.add('hidden'); if (bzOpen) { bzOpen = false; db.update(P() + '/state/buzz', { open: false }); drawBuzz(); } render(); }
+  if (e.key === 'Escape') { zoomG = null; gbOpen = false; sbOpen = false; drawGroups(); drawScore(); $('#stageBoard').classList.add('hidden'); if (bzOpen) stopBuzz(); render(); }
 });
 $('#revealBtn').onclick = () => {
   const s = cur();
@@ -117,33 +118,38 @@ const addBonus = (g, n, fromEl) => {
   if (fromEl) { const rc = fromEl.getBoundingClientRect(), f = document.createElement('div'); f.className = 'sb-float'; f.textContent = '+' + n; f.style.left = (rc.left + rc.width / 2) + 'px'; f.style.top = rc.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); }
 };
 function buzzOrder() { const b = st().buzz || {}, pr = (R.buzz || {})[b.n] || {}; return Object.entries(pr).filter(([, t]) => t >= (b.at || 0)).sort((a, c) => a[1] - c[1]).map(([id, t]) => ({ id, t, ...(R.students || {})[id] })); }
+function startBuzz(q = '', a = '') { db.set(P() + '/state/buzz', { n: ((st().buzz || {}).n || 0) + 1, q, a, at: now() + 3000, open: true, res: {} }); bzOpen = true; bzPick = false; $('#buzzBoard')._sig = ''; drawBuzz(); }
+function stopBuzz() { db.update(P() + '/state/buzz', { open: false }); bzOpen = false; bzPick = false; drawBuzz(); }
+let bzPick = false;
 function drawBuzz() {
-  const el = $('#buzzBoard'); if (!bzOpen) { el.classList.add('hidden'); el.innerHTML = ''; return; }
-  const b = st().buzz || {}, live = b.open && b.n, order = live ? buzzOrder() : [], res = b.res || {};
-  const curRow = order.find(x => !res[x.id]);
-  let body;
-  if (!live) body = `<p class="sg-sub">選一題，或直接口頭出題按「⚡ 開始搶答」。學生平板會跳出大紅色按鈕，倒數 3 秒後才能按。</p>
-    <div class="bz-pick">${BUZZ_Q.map((x, i) => `<button class="btn alt" data-bq="${i}">${esc(x.q)}</button>`).join('')}</div>
-    <div class="bz-btns"><button class="btn red" data-bq="-1">⚡ 口頭出題，開始搶答</button></div>`;
-  else {
-    const left = Math.ceil((b.at - now()) / 1000);
-    body = `${b.q ? `<div class="bz-q">${esc(b.q)}</div><div class="bz-a">（老師看的參考答案：${esc(b.a || '')}）</div>` : '<div class="bz-q">🎤 老師口頭出題</div>'}
-      ${left > 0 ? `<div class="bz-cd" id="bzCd">${left}</div>` : order.length ? `<div class="bz-list">${order.slice(0, 6).map((x, i) => `<div class="bz-row ${res[x.id] || ''} ${curRow && x.id === curRow.id ? 'cur' : ''}"><b>${i + 1}</b>第 ${x.group} 組・${esc(x.name)}<em>${i ? '+' + ((x.t - order[0].t) / 1000).toFixed(2) + ' 秒' : '最快！'}</em></div>`).join('')}</div>` : '<div class="bz-cd" style="font-size:60px">搶！</div>'}
-      <div class="bz-btns">${curRow ? `<button class="btn" id="bzOk">✔ 答對（第 ${curRow.group} 組 ＋3）</button><button class="btn red" id="bzNo">✘ 答錯，換下一位</button>` : ''}<button class="btn alt" id="bzAgain">↻ 換一題</button><button class="btn alt" id="bzEnd">結束搶答</button></div>`;
-  }
-  const sig = JSON.stringify([live, b.n, b.at > now(), order.map(x => x.id), res, curRow?.id]);
+  const el = $('#buzzBoard'); if (!bzOpen) { el.classList.add('hidden'); el.innerHTML = ''; el._sig = ''; return; }
+  const b = st().buzz || {}, order = b.open ? buzzOrder() : [], res = b.res || {}, left = Math.ceil((b.at - now()) / 1000);
+  const curRow = order.find(x => !res[x.id]), okRow = order.find(x => res[x.id] === 'ok');
+  const sig = JSON.stringify([b.n, b.q, left > 0 ? left : 0, order.map(x => x.id), res, bzPick]);
   if (el._sig === sig && !el.classList.contains('hidden')) return; el._sig = sig;
-  el.innerHTML = `<div class="bz-box"><div class="sb-head"><h2>⚡ 搶答</h2><button class="btn" id="bzX">關閉 ✕</button></div>${body}</div>`;
+  let main;
+  if (bzPick) main = `<p class="sg-sub">點一題，馬上用這題重新搶答：</p><div class="bz-pick">${BUZZ_Q.map((x, i) => `<button class="btn alt" data-bq="${i}">${esc(x.q)}</button>`).join('')}</div>`;
+  else if (left > 0) main = `<div class="bz-cd">${left}</div><p class="sg-sub" style="text-align:center">平板倒數中，數到 0 才能按！</p>`;
+  else if (okRow) main = `<div class="bz-win">${monsterSVG(okRow.group, (groupScores(R).find(x => x.g === +okRow.group) || {}).total || 0, 140)}<div><div class="bz-big">🎉 第 ${okRow.group} 組・${esc(okRow.name)}</div><div class="sg-sub">答對了！＋3 分</div></div></div>`;
+  else if (!order.length) main = `<div class="bz-cd bz-go">搶！</div><p class="sg-sub" style="text-align:center">等學生按下平板上的紅色按鈕……</p>`;
+  else main = `${curRow ? `<div class="bz-win">${monsterSVG(curRow.group, (groupScores(R).find(x => x.g === +curRow.group) || {}).total || 0, 140)}<div><div class="bz-big">⚡ 第 ${curRow.group} 組・${esc(curRow.name)}</div><div class="sg-sub">請站起來回答！</div></div></div>` : '<p class="sg-sub">大家都答錯了，換一題或公布答案吧！</p>'}
+      <div class="bz-list">${order.slice(0, 8).map((x, i) => `<div class="bz-row ${res[x.id] || ''} ${curRow && x.id === curRow.id ? 'cur' : ''}"><b>${i + 1}</b>第 ${x.group} 組・${esc(x.name)}<em>${i ? '+' + ((x.t - order[0].t) / 1000).toFixed(2) + ' 秒' : '最快！'}</em></div>`).join('')}</div>`;
+  el.innerHTML = `<div class="bz-box"><div class="sb-head"><h2>⚡ 搶答</h2><button class="btn" id="bzX">結束搶答 ✕</button></div>
+    ${b.q ? `<div class="bz-q">${esc(b.q)}</div>${b.a ? `<div class="bz-a">（參考答案，學生看不到：${esc(b.a)}）</div>` : ''}` : '<div class="bz-q" style="font-size:32px">🎤 老師口頭出題</div>'}
+    ${main}
+    <div class="bz-btns">${curRow && !okRow && left <= 0 && !bzPick ? `<button class="btn" id="bzOk">✔ 答對（第 ${curRow.group} 組 ＋3）</button><button class="btn red" id="bzNo">✘ 答錯，換下一位</button>` : ''}
+      <button class="btn ${okRow || (order.length && !curRow) ? '' : 'alt'}" id="bzAgain">⚡ 再搶一題</button><button class="btn alt" id="bzPickBtn">${bzPick ? '◀︎ 返回' : '📋 從題庫選題'}</button></div></div>`;
   el.classList.remove('hidden');
-  $('#bzX').onclick = () => { bzOpen = false; db.update(P() + '/state/buzz', { open: false }); drawBuzz(); };
-  $$('#buzzBoard [data-bq]').forEach(x => x.onclick = () => { const q = BUZZ_Q[+x.dataset.bq] || {}; db.set(P() + '/state/buzz', { n: ((st().buzz || {}).n || 0) + 1, q: q.q || '', a: q.a || '', at: now() + 3000, open: true, res: {} }); });
+  $('#bzX').onclick = stopBuzz;
+  $('#bzAgain').onclick = () => startBuzz();
+  $('#bzPickBtn').onclick = () => { bzPick = !bzPick; el._sig = ''; drawBuzz(); };
+  $$('#buzzBoard [data-bq]').forEach(x => x.onclick = () => { const q = BUZZ_Q[+x.dataset.bq] || {}; startBuzz(q.q, q.a); });
   const ok = $('#bzOk'); if (ok) ok.onclick = () => { db.set(`${P()}/state/buzz/res/${curRow.id}`, 'ok'); addBonus(curRow.group, 3, ok); };
   const no = $('#bzNo'); if (no) no.onclick = () => db.set(`${P()}/state/buzz/res/${curRow.id}`, 'no');
-  const ag = $('#bzAgain'); if (ag) ag.onclick = () => db.update(P() + '/state/buzz', { open: false });
-  const en = $('#bzEnd'); if (en) en.onclick = () => { db.update(P() + '/state/buzz', { open: false }); bzOpen = false; drawBuzz(); };
 }
-$('#buzzBtn').onclick = () => { bzOpen = !bzOpen; if (!bzOpen) db.update(P() + '/state/buzz', { open: false }); $('#buzzBoard')._sig = ''; drawBuzz(); };
-setInterval(() => { if (bzOpen) { const b = st().buzz || {}; if (b.open && b.at > now() - 1200) { $('#buzzBoard')._sig = ''; drawBuzz(); } } }, 250);
+// 按一下「⚡ 搶答」或鍵盤 Q，就馬上開始一輪（老師口頭出題）
+$('#buzzBtn').onclick = () => { if (bzOpen) stopBuzz(); else startBuzz(); };
+setInterval(() => { if (bzOpen) drawBuzz(); }, 250);
 
 // ---------- 🙋 台上挑戰 ----------
 $('#stageBtn').onclick = () => {
