@@ -636,3 +636,22 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 /* 非故事頁：蓋掉背景圖上固定的六顆愛心，改顯示目前的愛心數 */
 .hud-cover{position:absolute;left:112px;top:74px;width:360px;height:58px;background:rgb(82,190,255);z-index:0;pointer-events:none}
 .hud-hearts{z-index:0;pointer-events:none}
+
+/* 學生平板：名次與分數 */
+.s-top .sc{position:relative;cursor:pointer;font-size:17px;padding:3px 12px;gap:8px;border:3px solid #111;box-shadow:3px 3px 0 rgba(0,0,0,.35)}
+.sc-rk{font-weight:900}.sc-pt b{font-size:22px}.sc-more{font-size:12px;background:#111;color:#ffcf4a;padding:1px 6px}
+.sc-float{position:absolute;right:10px;top:100%;font-size:26px;font-weight:900;color:#2f9e44;text-shadow:2px 2px 0 #fff;animation:scUp 1.2s ease-out forwards;pointer-events:none}
+@keyframes scUp{0%{opacity:0;transform:translateY(-6px)}20%{opacity:1}100%{opacity:0;transform:translateY(30px)}}
+.sc-toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:70;background:#ffd43b;border:4px solid #111;padding:8px 18px;font-size:22px;font-weight:900;animation:bzPop .35s}
+.s-rankbox{background:#fff;max-width:560px;width:100%;padding:16px 20px;max-height:100%;overflow:auto}
+.s-rankbox h2{margin:0 0 4px}
+.s-rank{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.s-rrow{display:flex;align-items:center;gap:12px;border:3px solid #111;padding:4px 12px;font-size:20px;font-weight:800;background:#fff}
+.s-rrow.me{background:#fff4c2;box-shadow:0 0 0 3px #ffd43b}
+.s-rno{width:36px;text-align:center;font-size:24px}.s-rg{flex:1}.s-rg small{margin-left:8px;color:#888;font-size:14px}.s-rrow b{font-size:26px}
+@media (max-width:900px){
+  .s-top .mis,.sc-more{display:none}
+  .s-top #who{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
+  .s-top .sc{font-size:15px;padding:2px 8px}.sc-pt b{font-size:19px}
+  #shareBtn{font-size:0;padding:4px 8px}#shareBtn::first-letter{font-size:18px}
+}

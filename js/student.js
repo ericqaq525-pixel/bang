@@ -2,7 +2,7 @@ import { connectDB } from './db.js';
 import { $, $$, esc, nl, QS, vals, ents, myId, debounce, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, fmtTime, cloudData, flatAnswers, cloudBox, layoutClouds } from './common.js';
 import { studentView, tally } from './trashgame.js';
 import { studentView as newsView, CLIP } from './newsclip.js';
-import { scoreOf, groupScores, monsterSVG } from './score.js';
+import { scoreOf, groupScores, monsterSVG, levelOf } from './score.js';
 import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA, ROLE_INFO, GAME_STEPS, GAME_RULES } from './content.js';
 
 const db = await connectDB();
@@ -131,13 +131,35 @@ function tick() {
   el.textContent = left > 0 ? '⏱ ' + fmtTime(left) : '⏰ 時間到';
 }
 
+// 🏆 小組分數與名次：上方大徽章，點一下看全班排行榜；加分時跳出「＋N」
+let rankOpen = false;
 function drawScore() {
   const el = $('#sc'); if (!el || !me) return;
   const R = { resp: RESP, state: ROOM.state, game: { ...GAMES, ...(GM ? { [sid]: GM } : {}) }, students: ROOM.students, bonus: BONUS };
-  const g = groupScores(R).find(x => x.g === myG());
-  const h = `${g ? monsterSVG(g.g, g.total, 26) : ''}第 ${myG()} 組 ${g ? g.total : 0} 分`;
-  if (el._h !== h) { if (el._h && g && el._t != null && g.total > el._t) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } el.innerHTML = h; el._h = h; el._t = g ? g.total : 0; }
+  const gs = groupScores(R), rankOf = t => gs.filter(x => x.total > t).length + 1;   // 同分同名次
+  const g = gs.find(x => x.g === myG()), tot = g ? g.total : 0, rk = g ? rankOf(tot) : '-';
+  const h = `${g ? monsterSVG(g.g, tot, 34) : ''}<span class="sc-rk">${rk === 1 ? '🥇' : rk === 2 ? '🥈' : rk === 3 ? '🥉' : '🏆'} 第 ${rk} 名</span><span class="sc-pt"><b>${tot}</b> 分</span><span class="sc-more">排行榜 ▸</span>`;
+  if (el._h !== h) {
+    if (el._h && el._t != null && tot > el._t) {
+      el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+      const f = document.createElement('div'); f.className = 'sc-float'; f.textContent = `＋${tot - el._t}`; el.appendChild(f); setTimeout(() => f.remove(), 1200);
+      if (el._r && rk < el._r) toastRank(`🎉 你們升到第 ${rk} 名！`);
+    }
+    el.innerHTML = h; el._h = h; el._t = tot; el._r = rk;
+  }
+  if (rankOpen) drawRank(gs, rankOf);
 }
+function toastRank(t) { const d = document.createElement('div'); d.className = 'sc-toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+function drawRank(gs, rankOf) {
+  const el = $('#rankBox');
+  const h = `<div class="box s-rankbox"><button class="btn sm alt" id="rankX" style="float:right">關閉 ✕</button><h2>🏆 小組排行榜</h2>
+    <p class="small">小組分數＝組員平均分數＋老師加分；每 30 分小怪獸升一級</p>
+    <div class="s-rank">${gs.map(x => { const r = rankOf(x.total); return `<div class="s-rrow ${x.g === myG() ? 'me' : ''}"><span class="s-rno">${r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : r}</span>${monsterSVG(x.g, x.total, 48)}<span class="s-rg">第 ${x.g} 組${x.g === myG() ? '（我們）' : ''}<small>Lv.${levelOf(x.total)}</small></span><b>${x.total}</b></div>`; }).join('') || '<p>還沒有分數</p>'}</div></div>`;
+  if (el._h !== h) { el.innerHTML = h; el._h = h; $('#rankX').onclick = () => { rankOpen = false; el.classList.add('hidden'); }; }
+  el.classList.remove('hidden');
+}
+$('#sc').onclick = () => { rankOpen = true; $('#rankBox')._h = ''; drawScore(); };
+$('#rankBox').onclick = e => { if (e.target.id === 'rankBox') { rankOpen = false; e.target.classList.add('hidden'); } };
 async function changed() {
   if (!me) return;
   drawScore();
