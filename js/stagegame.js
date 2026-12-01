@@ -4,7 +4,8 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-export function openStage(el, cfg, { groups = () => [], onBonus = () => {}, onClose = () => {} } = {}) {
+export function openStage(el, cfg, { groups = () => [], onBonus = () => {}, onClose = () => {}, photos = {}, credit = '' } = {}) {
+  const ph = t => { const p = cfg.photos && photos[t]; return p ? `<span class="sg-ph"><img src="${p.src}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${p.ic}'}))"></span>` : ''; };
   const cards = cfg.type === 'order' ? cfg.items.map((t, i) => ({ t, a: i })) : cfg.items.map(([t, a]) => ({ t, a }));
   const draw = () => {
     const targets = cfg.type === 'order'
@@ -12,9 +13,9 @@ export function openStage(el, cfg, { groups = () => [], onBonus = () => {}, onCl
       : `<div class="sg-buckets" style="grid-template-columns:repeat(${cfg.buckets.length},1fr)">${cfg.buckets.map((b, i) => { const [h, d] = b.split('｜'); return `<div class="sg-drop sg-bucket" data-drop="${i}"><h3>${esc(h)}<small>${esc(d || '')}</small></h3></div>`; }).join('')}</div>`;
     el.innerHTML = `<div class="sg-box"><div class="sb-head"><h2>🙋 台上挑戰：${esc(cfg.title)}</h2><button class="btn" id="sgX">關閉 ✕</button></div>
       <p class="sg-sub">${esc(cfg.sub)}</p>${targets}
-      <div class="sg-pool sg-drop" data-drop="pool">${shuffle(cards).map(c => `<div class="sg-card" data-a="${c.a}">${esc(c.t)}</div>`).join('')}</div>
+      <div class="sg-pool sg-drop" data-drop="pool">${shuffle(cards).map(c => `<div class="sg-card ${cfg.photos ? 'hasph' : ''}" data-a="${c.a}">${ph(c.t)}<span>${esc(c.t)}</span></div>`).join('')}</div>
       <div class="sg-foot"><button class="btn red" id="sgCheck">✔ 檢查答案</button><button class="btn alt" id="sgReset">↻ 換一位同學（重新洗牌）</button><span id="sgRes" class="sg-res"></span></div>
-      <div id="sgBonus" class="sg-bonus hidden"></div></div>`;
+      <div id="sgBonus" class="sg-bonus hidden"></div>${cfg.photos && credit ? `<div class="phcredit" style="color:#888">${esc(credit)}</div>` : ''}</div>`;
     el.classList.remove('hidden');
     $('#sgX', el).onclick = () => { el.classList.add('hidden'); el.innerHTML = ''; onClose(); };
     $('#sgReset', el).onclick = draw;

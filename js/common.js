@@ -105,3 +105,6 @@ export function layoutClouds(root = document) {
     });
   }
 }
+
+// 真實照片：載入失敗（沒網路、被擋）就換成大圖示
+export const photoTag = (ph, cls = 'ph') => ph ? `<span class="${cls}"><img src="${ph.src}" alt="" loading="eager" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${ph.ic}'}))"></span>` : '';

@@ -3,6 +3,17 @@ export const DEFAULT_MENU = ['白飯', '青椒炒肉絲', '滷雞腿', '紅燒�
 export const VOTE_OPTS = ['會吃完', '會剩一點', '會整份倒掉'];
 export const REASONS = ['不喜歡這個味道', '份量太多', '煮得太硬或太軟', '吃飯時間不夠', '先吃別的就飽了'];
 export const FLOW = ['產生剩食', '廚餘桶分類', '清運車收運', '送處理場', '堆肥／處理', '資源再利用'];
+// 剩結食旅程的真實照片（Wikimedia Commons，免費授權；載入失敗會自動改成圖示）
+const WM = 'https://upload.wikimedia.org/wikipedia/commons/';
+export const FLOW_PHOTOS = {
+  '產生剩食': { src: WM + 'thumb/0/0b/Leftovers_from_Thanksgiving.jpg/640px-Leftovers_from_Thanksgiving.jpg', ic: '🍱' },
+  '廚餘桶分類': { src: WM + 'thumb/7/79/Recycling_Station%2C_NTU_College_of_Social_Sciences_20190721.jpg/640px-Recycling_Station%2C_NTU_College_of_Social_Sciences_20190721.jpg', ic: '🗑️' },
+  '清運車收運': { src: WM + 'thumb/1/12/Recycling_Truck_in_Taichung%2C_Taiwan..jpg/640px-Recycling_Truck_in_Taichung%2C_Taiwan..jpg', ic: '🚚' },
+  '送處理場': { src: WM + '9/95/Compost_Plant_%E3%82%AF%E3%83%AC%E3%83%BC%E3%83%B3%E5%BC%8F.JPG', ic: '🏭' },
+  '堆肥／處理': { src: WM + 'thumb/8/86/Compost_pile.JPG/640px-Compost_pile.JPG', ic: '🪱' },
+  '資源再利用': { src: WM + 'thumb/b/ba/Dirt.jpg/640px-Dirt.jpg', ic: '🌱' },
+};
+export const PHOTO_CREDIT = '照片：Wikimedia Commons（Ksd5 等，依各檔案授權使用）';
 export const MOCK_NOTE = '教學用模擬資料';
 export const TF = [
   { q: '飯菜倒進廚餘桶之後，就會憑空消失。', a: false, why: '廚餘還要經過分類、清運、處理，每一步都要人力、油料和經費。' },
@@ -135,7 +146,7 @@ export const BUZZ_Q = [
 
 // 🙋 台上挑戰：請學生到大螢幕前拖拉
 export const STAGE = [
-  { id: 'flow', title: '剩結食的旅程', sub: '把卡片拖到 1～6 號格子，排出剩結食被倒掉後的旅程', type: 'order', items: FLOW, when: '流程排序頁，平板送出後、揭曉前' },
+  { id: 'flow', title: '剩結食的旅程', sub: '把卡片拖到 1～6 號格子，排出剩結食被倒掉後的旅程', type: 'order', items: FLOW, photos: true, when: '流程排序頁，平板送出後、揭曉前' },
   { id: 'corners', title: '四個時候', sub: '這些問題，發生在午餐的哪個時候？把卡片拖進對的格子', type: 'bucket', when: '「找到救我的方法了嗎？」揭曉後',
     buckets: ['供餐｜廚房準備多少', '盛餐｜第一輪打多少', '用餐｜吃的時候', '添飯｜第二輪'],
     items: [['廚房準備太多飯，4 人份根本沒盛出去', 0], ['青菜煮太硬，咬不動', 0], ['值日生怕不夠，第一輪每人都盛滿滿', 1], ['不知道自己吃得下多少，就先拿一大碗', 1], ['吃不完，就直接倒掉', 2], ['添飯隊伍太長，想添卻添不到', 3]] },

@@ -3,7 +3,8 @@ import { $, $$, esc, nl, QS, vals, ents, roomCode, sprite, kidFor, hashStr, sfx,
 import { teacherShell, makeTeacher, tally, foodImg } from './trashgame.js';
 import { teacherShell as newsShell, makeTeacher as makeNews, CLIP } from './newsclip.js';
 import { groupScores, monsterSVG, levelOf } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA, ROLE_INFO, BUZZ_Q, STAGE, GAME_STEPS, GAME_RULES } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA, ROLE_INFO, BUZZ_Q, STAGE, GAME_STEPS, GAME_RULES, FLOW_PHOTOS, PHOTO_CREDIT } from './content.js';
+import { photoTag } from './common.js';
 import { openStage } from './stagegame.js';
 
 const db = await connectDB();
@@ -118,25 +119,26 @@ const addBonus = (g, n, fromEl) => {
   if (fromEl) { const rc = fromEl.getBoundingClientRect(), f = document.createElement('div'); f.className = 'sb-float'; f.textContent = '+' + n; f.style.left = (rc.left + rc.width / 2) + 'px'; f.style.top = rc.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); }
 };
 function buzzOrder() { const b = st().buzz || {}, pr = (R.buzz || {})[b.n] || {}; return Object.entries(pr).filter(([, t]) => t >= (b.at || 0)).sort((a, c) => a[1] - c[1]).map(([id, t]) => ({ id, t, ...(R.students || {})[id] })); }
-function startBuzz(q = '', a = '') { db.set(P() + '/state/buzz', { n: ((st().buzz || {}).n || 0) + 1, q, a, at: now() + 3000, open: true, res: {} }); bzOpen = true; bzPick = false; $('#buzzBoard')._sig = ''; drawBuzz(); }
+function startBuzz(q = '', a = '') { db.set(P() + '/state/buzz', { n: ((st().buzz || {}).n || 0) + 1, q, a, at: now() + 2000 + Math.random() * 3500, open: true, res: {} }); /* 2～5.5 秒後隨機變紅 */ bzOpen = true; bzPick = false; $('#buzzBoard')._sig = ''; drawBuzz(); }
 function stopBuzz() { db.update(P() + '/state/buzz', { open: false }); bzOpen = false; bzPick = false; drawBuzz(); }
 let bzPick = false;
 function drawBuzz() {
   const el = $('#buzzBoard'); if (!bzOpen) { el.classList.add('hidden'); el.innerHTML = ''; el._sig = ''; return; }
-  const b = st().buzz || {}, order = b.open ? buzzOrder() : [], res = b.res || {}, left = Math.ceil((b.at - now()) / 1000);
+  const b = st().buzz || {}, order = b.open ? buzzOrder() : [], res = b.res || {}, left = b.at > now() ? 1 : 0, early = Object.keys(((R.buzzx || {})[b.n]) || {}).map(id => (R.students || {})[id]).filter(Boolean);
   const curRow = order.find(x => !res[x.id]), okRow = order.find(x => res[x.id] === 'ok');
-  const sig = JSON.stringify([b.n, b.q, left > 0 ? left : 0, order.map(x => x.id), res, bzPick]);
+  const sig = JSON.stringify([b.n, b.q, left, order.map(x => x.id), res, bzPick, early.length]);
   if (el._sig === sig && !el.classList.contains('hidden')) return; el._sig = sig;
   let main;
   if (bzPick) main = `<p class="sg-sub">點一題，馬上用這題重新搶答：</p><div class="bz-pick">${BUZZ_Q.map((x, i) => `<button class="btn alt" data-bq="${i}">${esc(x.q)}</button>`).join('')}</div>`;
-  else if (left > 0) main = `<div class="bz-cd">${left}</div><p class="sg-sub" style="text-align:center">平板倒數中，數到 0 才能按！</p>`;
+  else if (left > 0) main = `<div class="bz-light green"></div><p class="sg-sub" style="text-align:center">🟢 綠燈……隨時會變紅！綠燈時按到要冷卻 5 秒</p>`;
   else if (okRow) main = `<div class="bz-win">${monsterSVG(okRow.group, (groupScores(R).find(x => x.g === +okRow.group) || {}).total || 0, 140)}<div><div class="bz-big">🎉 第 ${okRow.group} 組・${esc(okRow.name)}</div><div class="sg-sub">答對了！＋3 分</div></div></div>`;
-  else if (!order.length) main = `<div class="bz-cd bz-go">搶！</div><p class="sg-sub" style="text-align:center">等學生按下平板上的紅色按鈕……</p>`;
+  else if (!order.length) main = `<div class="bz-light red"></div><p class="sg-sub" style="text-align:center">🔴 搶！</p>`;
   else main = `${curRow ? `<div class="bz-win">${monsterSVG(curRow.group, (groupScores(R).find(x => x.g === +curRow.group) || {}).total || 0, 140)}<div><div class="bz-big">⚡ 第 ${curRow.group} 組・${esc(curRow.name)}</div><div class="sg-sub">請站起來回答！</div></div></div>` : '<p class="sg-sub">大家都答錯了，換一題或公布答案吧！</p>'}
       <div class="bz-list">${order.slice(0, 8).map((x, i) => `<div class="bz-row ${res[x.id] || ''} ${curRow && x.id === curRow.id ? 'cur' : ''}"><b>${i + 1}</b>第 ${x.group} 組・${esc(x.name)}<em>${i ? '+' + ((x.t - order[0].t) / 1000).toFixed(2) + ' 秒' : '最快！'}</em></div>`).join('')}</div>`;
+  const earlyH = early.length ? `<p class="bz-early">😵 偷跑被冷卻：${early.map(x => `第 ${x.group} 組・${esc(x.name)}`).join('、')}</p>` : '';
   el.innerHTML = `<div class="bz-box"><div class="sb-head"><h2>⚡ 搶答</h2><button class="btn" id="bzX">結束搶答 ✕</button></div>
     ${b.q ? `<div class="bz-q">${esc(b.q)}</div>${b.a ? `<div class="bz-a">（參考答案，學生看不到：${esc(b.a)}）</div>` : ''}` : '<div class="bz-q" style="font-size:32px">🎤 老師口頭出題</div>'}
-    ${main}
+    ${main}${earlyH}
     <div class="bz-btns">${curRow && !okRow && left <= 0 && !bzPick ? `<button class="btn" id="bzOk">✔ 答對（第 ${curRow.group} 組 ＋3）</button><button class="btn red" id="bzNo">✘ 答錯，換下一位</button>` : ''}
       <button class="btn ${okRow || (order.length && !curRow) ? '' : 'alt'}" id="bzAgain">⚡ 再搶一題</button><button class="btn alt" id="bzPickBtn">${bzPick ? '◀︎ 返回' : '📋 從題庫選題'}</button></div></div>`;
   el.classList.remove('hidden');
@@ -159,7 +161,7 @@ $('#stageBtn').onclick = () => {
     <div class="bz-pick" style="grid-template-columns:1fr">${STAGE.map((x, i) => `<button class="btn alt" data-sg0="${i}" style="font-size:24px"><b>${esc(x.title)}</b>　<small>建議時機：${esc(x.when)}</small></button>`).join('')}</div></div>`;
   el.classList.remove('hidden');
   $('#sgX0').onclick = () => el.classList.add('hidden');
-  $$('#stageBoard [data-sg0]').forEach(b => b.onclick = () => openStage(el, STAGE[+b.dataset.sg0], { groups: groupsList, onBonus: addBonus }));
+  $$('#stageBoard [data-sg0]').forEach(b => b.onclick = () => openStage(el, STAGE[+b.dataset.sg0], { groups: groupsList, onBonus: addBonus, photos: FLOW_PHOTOS, credit: PHOTO_CREDIT }));
 };
 
 // ---------- 👥 分組管理：看全班分組、拖曳換組、刪除、找出還沒加入的人 ----------
@@ -460,7 +462,7 @@ const V = {
     const pos = FLOW.map((f, i) => r.filter(a => a[i] === f).length);
     return `<div style="flex:1;display:flex;flex-direction:column;gap:22px">
       <div class="t-card" style="color:#fff;font-weight:800">已送出 ${r.length} / ${students().length} 人${revealed(s) ? `　全部排對：<span style="color:var(--gold)">${full} 人</span>` : ''}</div>
-      ${revealed(s) ? `<div class="flowline">${FLOW.map((f, i) => `<span>${i + 1}. ${f}<br><small style="font-size:20px;color:#555">${r.length ? Math.round(pos[i] / r.length * 100) : 0}% 排對</small></span>`).join('<i>▶︎</i>')}</div>
+      ${revealed(s) ? `<div class="flowline flowph">${FLOW.map((f, i) => `<span>${photoTag(FLOW_PHOTOS[f])}${i + 1}. ${f}<br><small style="font-size:20px;color:#555">${r.length ? Math.round(pos[i] / r.length * 100) : 0}% 排對</small></span>`).join('<i>▶︎</i>')}</div><div class="phcredit">${PHOTO_CREDIT}</div>
         <div class="box t-card" style="padding:18px 24px">每一個步驟，都要花費 <b class="hl">人力、油料與經費</b>。步驟愈多，消耗愈多資源。</div>`
       : `<div class="flowline">${[...FLOW].sort(() => .5 - Math.random()).sort((a, b) => hashStr(a) - hashStr(b)).map(f => `<span>${f}</span>`).join('')}</div><div class="t-card" style="color:#eaf6dc">按「揭曉」公布正確流程</div>`}</div>`;
   },

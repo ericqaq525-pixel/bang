@@ -604,3 +604,23 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .bz-go{animation:bzBlink .6s steps(2) infinite}
 @keyframes bzPop{0%{transform:scale(.6)}100%{transform:scale(1)}}
 @keyframes bzBlink{50%{opacity:.35}}
+
+.s-buzz .big.green{background:#2f9e44;box-shadow:0 12px 0 #1b5e2a;font-size:46px}
+.s-buzz .big.red{background:#e03131;box-shadow:0 12px 0 #8b1a1a}
+.s-buzz .big.cool{background:#868e96;box-shadow:0 12px 0 #495057;font-size:44px}
+.s-buzz .msg.sm{font-size:22px}
+.bz-light{width:200px;height:200px;border-radius:50%;margin:10px auto;border:10px solid #111}
+.bz-light.green{background:#2f9e44}.bz-light.red{background:#e03131;animation:bzPop .25s}
+.bz-early{font-size:20px;font-weight:800;color:#868e96;margin:6px 0}
+
+/* 真實照片 */
+.flowph{gap:8px;flex-wrap:nowrap}
+.flowph span{display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px;font-size:24px;flex:1}
+.flowph .ph{display:block;width:100%;aspect-ratio:4/3;overflow:hidden;border:3px solid var(--ink);margin-bottom:6px;background:#eee}
+.flowph .ph img{width:100%;height:100%;object-fit:cover;image-rendering:auto}
+.flowph .ph b,.sg-ph b{display:grid;place-items:center;width:100%;height:100%;font-size:60px}
+.phcredit{font-size:14px;color:#888;margin-top:6px;text-align:right}
+.sg-card.hasph{display:flex;flex-direction:column;align-items:stretch;padding:6px;gap:4px;text-align:center;font-size:22px;max-width:220px}
+.sg-ph{display:block;aspect-ratio:4/3;overflow:hidden;border:3px solid #111;background:#eee;pointer-events:none}
+.sg-ph img{width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+.sg-slot{min-height:200px}

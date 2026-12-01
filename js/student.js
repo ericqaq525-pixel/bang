@@ -321,23 +321,45 @@ const live = {
 
 // ---------- ⚡ 搶答（蓋在所有畫面上面，連遊戲也蓋住）----------
 let bzN = null, bzPress = {}, bzOff = null;
+// 綠燈時不能按；隨機一瞬間變紅，最先按到的人搶到。綠燈時偷按 → 冷卻 5 秒
+let bzCd = 0, bzCdN = null;
 function drawBuzzS() {
   const el = $('#sBuzz'), b = st().buzz || {};
   if (!b.open || !b.n) { el.classList.add('hidden'); el.innerHTML = ''; el._sig = ''; return; }
-  if (bzN !== b.n) { bzN = b.n; bzPress = {}; bzOff?.(); bzOff = db.on(`${P()}/buzz/${b.n}`, v => { bzPress = v || {}; drawBuzzS(); }); }
-  const left = Math.ceil((b.at - now()) / 1000), mine = bzPress[sid], res = b.res || {};
+  if (bzN !== b.n) { bzN = b.n; bzPress = {}; bzCd = 0; bzOff?.(); bzOff = db.on(`${P()}/buzz/${b.n}`, v => { bzPress = v || {}; drawBuzzS(); }); }
+  const mine = bzPress[sid], res = b.res || {};
   const order = Object.entries(bzPress).filter(([, t]) => t >= b.at).sort((a, c) => a[1] - c[1]).map(([id]) => id);
   const rank = order.indexOf(sid) + 1, okId = Object.keys(res).find(k => res[k] === 'ok'), okS = okId && ROOM.students[okId];
-  let body;
-  if (okS) body = `<div class="msg">🎉 第 ${okS.group} 組・${esc(okS.name)} 答對了！${+okS.group === myG() ? '<br>你們這組 ＋3 分！' : ''}</div>`;
-  else if (left > 0) body = `<div class="cd">${left}</div><div class="msg">準備……</div>`;
-  else if (mine != null && mine >= b.at) body = `<div class="msg">${rank === 1 ? '⚡ 你是第 1 個！<br>站起來回答！' : `你是第 ${rank} 個搶到的`}${res[sid] === 'no' ? '<br>這次沒答對，下次再加油！' : ''}</div>`;
-  else body = `<button class="big" id="bzGo">搶！</button>`;
+  let body, mode;
+  if (okS) { mode = 'ok'; body = `<div class="msg">🎉 第 ${okS.group} 組・${esc(okS.name)} 答對了！${+okS.group === myG() ? '<br>你們這組 ＋3 分！' : ''}</div>`; }
+  else if (mine != null && mine >= b.at) { mode = 'done'; body = `<div class="msg">${rank === 1 ? '⚡ 你是第 1 個！<br>站起來回答！' : `你是第 ${rank} 個搶到的`}${res[sid] === 'no' ? '<br>這次沒答對，下次再加油！' : ''}</div>`; }
+  else { mode = 'btn'; body = `<button class="big green" id="bzGo">等一下……</button><div class="msg sm" id="bzTip">變<b style="color:#ff6b6b">紅色</b>的瞬間再按！<br>綠色時按到要冷卻 5 秒</div>`; }
   const h = `${b.q ? `<div class="q">❓ ${esc(b.q)}</div>` : '<div class="q">🎤 聽老師出題！</div>'}${body}`;
-  if (el._sig === h) return; el._sig = h; el.innerHTML = h; el.classList.remove('hidden');
-  const g = $('#bzGo'); if (g) g.onpointerdown = e => { e.preventDefault(); const t = now(); if (t < b.at) return; bzPress[sid] = t; db.set(`${P()}/buzz/${b.n}/${sid}`, t); drawBuzzS(); };
+  const sig = mode === 'btn' ? `btn|${b.n}|${b.q}` : h;
+  if (el._sig !== sig) {
+    el._sig = sig; el.innerHTML = h; el.classList.remove('hidden');
+    const g = $('#bzGo');
+    if (g) g.onpointerdown = e => {
+      e.preventDefault(); const t = now(), bb = st().buzz || {};
+      if (t < bzCd) return;                                   // 冷卻中
+      if (t < bb.at) { bzCd = t + 5000; db.set(`${P()}/buzzx/${bb.n}/${sid}`, t); buzzTick(); return; }   // 綠燈偷按
+      bzPress[sid] = t; db.set(`${P()}/buzz/${bb.n}/${sid}`, t); drawBuzzS();
+    };
+  }
+  buzzTick();
 }
-setInterval(() => { const b = st().buzz || {}; if (b.open && b.at > now() - 1200) drawBuzzS(); }, 200);
+// 每一格畫面更新按鈕顏色，變紅的那一瞬間大家同時看到
+function buzzTick() {
+  const g = $('#bzGo'), b = st().buzz || {}; if (!g || !b.open) return;
+  const t = now(), cd = bzCd - t, red = t >= b.at;
+  const st2 = cd > 0 ? 'cool' : red ? 'red' : 'green';
+  if (g._st !== st2 || st2 === 'cool') {
+    g._st = st2; g.className = 'big ' + st2;
+    g.textContent = st2 === 'cool' ? `冷卻 ${(cd / 1000).toFixed(1)}` : red ? '搶！' : '等一下……';
+    const tip = $('#bzTip'); if (tip) tip.innerHTML = st2 === 'cool' ? '😵 太早按了！等冷卻結束' : red ? '快按！' : '變<b style="color:#ff6b6b">紅色</b>的瞬間再按！<br>綠色時按到要冷卻 5 秒';
+  }
+}
+(function loop() { if ((st().buzz || {}).open) buzzTick(); requestAnimationFrame(loop); })();
 
 // ---------- 遊戲（嵌入） ----------
 const frame = $('#game');
