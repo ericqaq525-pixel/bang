@@ -313,13 +313,20 @@ function render() {
   const stage = $('#stage');
   stage.classList.toggle('cv', cv); stage.classList.toggle('gen', !cv);
   stage.style.backgroundImage = `${cv ? `url(assets/canva/${s.canva}.jpg)` : s.kind === 'story' ? 'url(story/bg.jpg)' : 'url(assets/canva/base.jpg)'}`;
+  // 背景圖上畫死了六顆愛心：非故事頁在同一位置蓋上「目前真正的愛心數」
+  const NOHEART = ['c01', 'c16', 'c19', 'c20', 'c21'];
+  const hud = s.kind === 'story' || (cv && NOHEART.includes(s.canva)) ? '' : (() => {
+    const met = SLIDES.slice(0, SLIDES.indexOf(s)).some(x => x.kind === 'story');
+    const n = prevHearts(s);
+    return `<div class="hud-cover"></div>${met ? `<div class="sty-hearts hud-hearts">${Array.from({ length: 6 }, (_, k) => `<i class="${k < n ? 'on' : ''}"></i>`).join('')}</div>` : ''}`;
+  })();
   let html;
   if (cv) {
     const panel = on && PANEL[s.kind] ? `<div class="cv-panel"><div class="cv-ptitle">${esc(s.title)}</div><div class="t-body">${PANEL[s.kind](s)}</div></div>` : '';
-    html = `<div class="timer hidden" id="tmr"></div><div class="cv-ov">${(OV[s.kind] || (() => ''))(s)}</div>${panel}${zoomG ? zoomView() : ''}`;
+    html = `${hud}<div class="timer hidden" id="tmr"></div><div class="cv-ov">${(OV[s.kind] || (() => ''))(s)}</div>${panel}${zoomG ? zoomView() : ''}`;
   } else {
     const head = s.kind === 'story' ? '' : `<div class="g-head"><h1>${esc(s.title)}</h1>${s.sub ? `<p>${esc(s.sub)}</p>` : ''}</div>`;
-    html = `<div class="timer hidden" id="tmr"></div>${head}<div class="t-body">${(V[s.kind] || V.statement)(s)}</div>${zoomG ? zoomView() : ''}`;
+    html = `${hud}<div class="timer hidden" id="tmr"></div>${head}<div class="t-body">${(V[s.kind] || V.statement)(s)}</div>${zoomG ? zoomView() : ''}`;
   }
   stage.classList.toggle('story', s.kind === 'story');
   if (html !== lastHTML) { stopStory(); storyCtl.next = null; stage.innerHTML = html; lastHTML = html; bind(s); layoutClouds(stage); if (s.kind === 'story') runStory(s); }

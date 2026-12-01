@@ -28,6 +28,7 @@ $('#jNext').onclick = async () => {
   code = r; me = { name: n }; err('');
   $('#jHi').innerHTML = `嗨，<span class="hl">${esc(n)}</span>！<br>一組 2～3 人，先由<b>組長</b>建立小組。`;
   jShow('jTeam');
+  const qt = QS.get('team'); if (qt && /^\d{3}$/.test(qt)) { $('#jCode').value = qt; err2('已經幫你帶入小組代碼，按「🔑 加入小組」就好！'); $('#jErr2').style.color = 'var(--green, #2b8a3e)'; }
 };
 $('#jBack0').onclick = () => jShow('jForm');
 $('#jBack1').onclick = () => jShow('jTeam');
@@ -94,6 +95,23 @@ function kicked() {
 }
 if (QS.get('kicked')) { $('#jErr').textContent = '老師把你移出名單了，請確認名字和組別後重新加入。'; history.replaceState(null, '', location.href.replace(/[?&]kicked=1/, '')); }
 
+// ---------- 📱 分享 QR Code：同學掃我的平板也能加入（有小組代碼的話，直接帶入同一組）----------
+const joinURL = (withTeam) => { const u = new URL('student.html', location.href); u.search = ''; u.searchParams.set('room', code); if (withTeam && me?.team) u.searchParams.set('team', me.team); return u.href; };
+const qrImg = (url, px = 260) => `<span class="s-qrw" data-url="${esc(url)}"><img class="s-qr" src="https://api.qrserver.com/v1/create-qr-code/?size=${px * 2}x${px * 2}&margin=8&data=${encodeURIComponent(url)}" width="${px}" height="${px}" alt="QR Code" onerror="this.replaceWith(Object.assign(document.createElement('p'),{textContent:'（QR Code 需要網路）'}))"></span>`;
+function openShare() {
+  const n = teamList().length, full = n >= 3, el = $('#shareBox');
+  el.innerHTML = `<div class="box s-sharebox"><button class="btn sm alt" id="shareX" style="float:right">關閉 ✕</button>
+    <h2>📱 分享給同學</h2>
+    <div class="s-sharegrid">
+      ${me?.team && !full ? `<div><h3>👥 加入我們這組</h3>${qrImg(joinURL(true))}<p>第 ${me.group} 組・小組代碼 <b class="hl">${esc(me.team)}</b><br><span class="small">掃了會自動帶入小組代碼（還可以加 ${3 - n} 人）</span></p></div>` : ''}
+      <div><h3>🏫 加入課堂</h3>${qrImg(joinURL(false))}<p>課堂代碼 <b class="hl">${esc(code)}</b><br><span class="small">${full ? '我們這組滿 3 人了，掃這個自己建立或加入別組' : '還沒有小組的同學掃這個'}</span></p></div>
+    </div></div>`;
+  el.classList.remove('hidden');
+  $('#shareX').onclick = () => el.classList.add('hidden');
+  el.onclick = e => { if (e.target === el) el.classList.add('hidden'); };
+}
+$('#shareBtn').onclick = openShare;
+
 // ---------- 共用 ----------
 const st = () => ROOM.state || {};
 const slide = () => SLIDES[Math.min(SLIDES.length - 1, Math.max(0, st().slide || 0))];
@@ -147,7 +165,7 @@ const ta = (id, ph, v = '', rows = 3) => `<textarea id="${id}" rows="${rows}" pl
 // ---------- 每一頁的畫面 ----------
 const preTeam = s => s.kind !== 'join' && SLIDES.indexOf(s) < SLIDES.findIndex(x => x.id === 'roles');
 const teamBox = () => { const tl = teamList();
-    return `<div class="wait">${me.leader && me.team ? `<p class="s-q" style="text-align:center">👑 把小組代碼唸給組員聽</p><div class="tcode">${esc(me.team)}</div>` : ''}
+    return `<div class="wait">${me.leader && me.team ? `<p class="s-q" style="text-align:center">👑 把小組代碼唸給組員聽</p><div class="tcode">${esc(me.team)}</div>${tl.length < 3 ? `<div style="text-align:center;margin-top:8px">${qrImg(joinURL(true), 180)}<p class="small">或讓組員直接掃這個 QR Code</p></div>` : ''}` : ''}
       <p class="s-q" style="text-align:center">第 ${me.group} 組（${tl.length} 人）</p>
       <div class="tmem">${tl.map(x => `<span class="${x.id === sid ? 'me' : ''}"><b>${x.role || '?'}</b>${esc(x.name)}${x.leader ? ' 👑' : ''}</span>`).join('')}</div>
       ${tl.length < 2 ? '<p class="small" style="text-align:center">等組員輸入代碼加入……</p>' : '<p class="small" style="text-align:center">人到齊了！請看大螢幕 👀</p>'}</div>`; };
