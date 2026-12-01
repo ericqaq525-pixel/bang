@@ -119,14 +119,19 @@ const addBonus = (g, n, fromEl) => {
   if (fromEl) { const rc = fromEl.getBoundingClientRect(), f = document.createElement('div'); f.className = 'sb-float'; f.textContent = '+' + n; f.style.left = (rc.left + rc.width / 2) + 'px'; f.style.top = rc.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); }
 };
 function buzzOrder() { const b = st().buzz || {}, pr = (R.buzz || {})[b.n] || {}; return Object.entries(pr).filter(([, t]) => t >= (b.at || 0)).sort((a, c) => a[1] - c[1]).map(([id, t]) => ({ id, t, ...(R.students || {})[id] })); }
-function startBuzz(q = '', a = '') { db.set(P() + '/state/buzz', { n: ((st().buzz || {}).n || 0) + 1, q, a, at: now() + 2000 + Math.random() * 3500, open: true, res: {} }); /* 2～5.5 秒後隨機變紅 */ bzOpen = true; bzPick = false; $('#buzzBoard')._sig = ''; drawBuzz(); }
+const REST = 3;  // 搶到並回答過的人，休息幾題
+function startBuzz(q = '', a = '') {
+  const prev = st().buzz || {}, rest = {};
+  for (const [id, n] of Object.entries(prev.rest || {})) if (n - 1 > 0) rest[id] = n - 1;
+  for (const id of Object.keys(prev.res || {})) rest[id] = REST;   // 上一題有回答（答對或答錯）的人，接下來休息 3 題
+  db.set(P() + '/state/buzz', { n: (prev.n || 0) + 1, q, a, at: now() + 2000 + Math.random() * 3500, open: true, res: {}, rest }); /* 2～5.5 秒後隨機變紅 */ bzOpen = true; bzPick = false; $('#buzzBoard')._sig = ''; drawBuzz(); }
 function stopBuzz() { db.update(P() + '/state/buzz', { open: false }); bzOpen = false; bzPick = false; drawBuzz(); }
 let bzPick = false;
 function drawBuzz() {
   const el = $('#buzzBoard'); if (!bzOpen) { el.classList.add('hidden'); el.innerHTML = ''; el._sig = ''; return; }
   const b = st().buzz || {}, order = b.open ? buzzOrder() : [], res = b.res || {}, left = b.at > now() ? 1 : 0, early = Object.keys(((R.buzzx || {})[b.n]) || {}).map(id => (R.students || {})[id]).filter(Boolean);
   const curRow = order.find(x => !res[x.id]), okRow = order.find(x => res[x.id] === 'ok');
-  const sig = JSON.stringify([b.n, b.q, left, order.map(x => x.id), res, bzPick, early.length]);
+  const sig = JSON.stringify([b.n, b.q, left, order.map(x => x.id), res, bzPick, early.length, b.rest]);
   if (el._sig === sig && !el.classList.contains('hidden')) return; el._sig = sig;
   let main;
   if (bzPick) main = `<p class="sg-sub">點一題，馬上用這題重新搶答：</p><div class="bz-pick">${BUZZ_Q.map((x, i) => `<button class="btn alt" data-bq="${i}">${esc(x.q)}</button>`).join('')}</div>`;
@@ -135,7 +140,9 @@ function drawBuzz() {
   else if (!order.length) main = `<div class="bz-light red"></div><p class="sg-sub" style="text-align:center">🔴 搶！</p>`;
   else main = `${curRow ? `<div class="bz-win">${monsterSVG(curRow.group, (groupScores(R).find(x => x.g === +curRow.group) || {}).total || 0, 140)}<div><div class="bz-big">⚡ 第 ${curRow.group} 組・${esc(curRow.name)}</div><div class="sg-sub">請站起來回答！</div></div></div>` : '<p class="sg-sub">大家都答錯了，換一題或公布答案吧！</p>'}
       <div class="bz-list">${order.slice(0, 8).map((x, i) => `<div class="bz-row ${res[x.id] || ''} ${curRow && x.id === curRow.id ? 'cur' : ''}"><b>${i + 1}</b>第 ${x.group} 組・${esc(x.name)}<em>${i ? '+' + ((x.t - order[0].t) / 1000).toFixed(2) + ' 秒' : '最快！'}</em></div>`).join('')}</div>`;
-  const earlyH = early.length ? `<p class="bz-early">😵 偷跑被冷卻：${early.map(x => `第 ${x.group} 組・${esc(x.name)}`).join('、')}</p>` : '';
+  const resting = Object.entries(b.rest || {}).map(([id, n]) => [(R.students || {})[id], n]).filter(([x]) => x);
+  const restH = resting.length ? `<p class="bz-early">😴 休息中：${resting.map(([x, n]) => `${esc(x.name)}（還 ${n} 題）`).join('、')}</p>` : '';
+  const earlyH = restH + (early.length ? `<p class="bz-early">😵 偷跑被冷卻：${early.map(x => `第 ${x.group} 組・${esc(x.name)}`).join('、')}</p>` : '');
   el.innerHTML = `<div class="bz-box"><div class="sb-head"><h2>⚡ 搶答</h2><button class="btn" id="bzX">結束搶答 ✕</button></div>
     ${b.q ? `<div class="bz-q">${esc(b.q)}</div>${b.a ? `<div class="bz-a">（參考答案，學生看不到：${esc(b.a)}）</div>` : ''}` : '<div class="bz-q" style="font-size:32px">🎤 老師口頭出題</div>'}
     ${main}${earlyH}

@@ -333,6 +333,7 @@ function drawBuzzS() {
   let body, mode;
   if (okS) { mode = 'ok'; body = `<div class="msg">🎉 第 ${okS.group} 組・${esc(okS.name)} 答對了！${+okS.group === myG() ? '<br>你們這組 ＋3 分！' : ''}</div>`; }
   else if (mine != null && mine >= b.at) { mode = 'done'; body = `<div class="msg">${rank === 1 ? '⚡ 你是第 1 個！<br>站起來回答！' : `你是第 ${rank} 個搶到的`}${res[sid] === 'no' ? '<br>這次沒答對，下次再加油！' : ''}</div>`; }
+  else if (((b.rest || {})[sid] || 0) > 0) { mode = 'rest'; body = `<div class="big cool" style="display:grid;place-items:center">😴</div><div class="msg">你剛剛搶過了，休息一下！<br>還要休息 ${b.rest[sid]} 題，讓別人也有機會</div>`; }
   else { mode = 'btn'; body = `<button class="big green" id="bzGo">等一下……</button><div class="msg sm" id="bzTip">變<b style="color:#ff6b6b">紅色</b>的瞬間再按！<br>綠色時按到要冷卻 5 秒</div>`; }
   const h = `${b.q ? `<div class="q">❓ ${esc(b.q)}</div>` : '<div class="q">🎤 聽老師出題！</div>'}${body}`;
   const sig = mode === 'btn' ? `btn|${b.n}|${b.q}` : h;
