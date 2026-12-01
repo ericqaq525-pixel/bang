@@ -3,7 +3,7 @@ import { $, $$, esc, nl, QS, vals, ents, roomCode, sprite, kidFor, hashStr, sfx,
 import { teacherShell, makeTeacher, tally, foodImg } from './trashgame.js';
 import { teacherShell as newsShell, makeTeacher as makeNews, CLIP } from './newsclip.js';
 import { groupScores, monsterSVG, levelOf } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA } from './content.js';
 
 const db = await connectDB();
 let code = QS.get('room'), R = {}, off = 0, zoomG = null;
@@ -61,6 +61,7 @@ function stepInPage() {
   if (s.kind === 'trash') { const ph = (st().tg || {}).phase || 'idle'; if (ph === 'boom') return true; const b = vis('#tgStart') || vis('#tgSettle') || vis('#tgNext'); if (b) { b.click(); return true; } return false; }
   if (s.kind === 'video') { const ph = (st().clip || {}).phase || 'intro'; if (ph === 'done') return false; if (ph === 'play') return true; const b = vis('#nvPlay') || vis('#nvGo') || vis('#nvNext'); if (b) { b.click(); return true; } return false; }
   if (s.kind === 'tf') { const t = st().tf || { i: 0, show: false }; if (!t.show) { db.update(P() + '/state/tf', { i: t.i || 0, show: true }); db.set(`${P()}/state/tfDone/${t.i || 0}`, true); return true; } if ((t.i || 0) < TF.length - 1) { db.set(P() + '/state/tf', { i: (t.i || 0) + 1, show: false }); return true; } return false; }
+  if (s.kind === 'show') return showNext();
   return false;
 }
 const next = () => { if (!stepInPage()) go(idx() + 1); };
@@ -69,7 +70,7 @@ addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,select')) return;
   if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
   if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(idx() - 1); }
-  if (e.key === 'Escape') { zoomG = null; render(); }
+  if (e.key === 'Escape') { zoomG = null; gbOpen = false; sbOpen = false; drawGroups(); drawScore(); render(); }
 });
 $('#revealBtn').onclick = () => {
   const s = cur();
@@ -103,7 +104,71 @@ function drawScore() {
   }
   el.classList.remove('hidden');
 }
-$('#scoreBtn').onclick = () => { sbOpen = !sbOpen; drawScore(); };
+$('#scoreBtn').onclick = () => { sbOpen = !sbOpen; if (sbOpen && gbOpen) { gbOpen = false; drawGroups(); } drawScore(); };
+// ---------- 👥 分組管理：看全班分組、拖曳換組、刪除、找出還沒加入的人 ----------
+let gbOpen = false, gbSel = null, gbEdit = false, gbDel = null;
+const normName = t => String(t || '').replace(/^\s*\d+\s*[.、:：\-)]?\s*/, '').replace(/\s+/g, '');
+const rosterOf = () => { const r = R.meta?.roster; if (Array.isArray(r) && r.length) return r; try { return JSON.parse(localStorage.getItem('fwdeck-roster') || '[]'); } catch (e) { return []; } };
+const splitRoster = t => t.split(/[\n、,，;；]+/).map(x => x.trim()).filter(Boolean);
+function drawGroups() {
+  const el = $('#groupBoard'); if (!gbOpen) { el.classList.add('hidden'); return; }
+  if (gbEdit && el.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
+  const list = students(), online = R.online || {}, roster = rosterOf();
+  const inRoster = new Map(roster.map(n => [normName(n), n]));
+  const cnt = {}; list.forEach(x => { const k = normName(x.name); cnt[k] = (cnt[k] || 0) + 1; });
+  const joined = new Set(list.map(x => normName(x.name)));
+  const missing = roster.filter(n => !joined.has(normName(n)));
+  const outside = roster.length ? list.filter(x => !inRoster.has(normName(x.name))) : [];
+  const gl = groupsList(), maxG = Math.max(0, ...gl), cols = [...(list.some(x => !+x.group) ? [0] : []), ...Array.from({ length: maxG }, (_, i) => i + 1), maxG + 1];
+  const offN = list.filter(x => !online[x.id]).length;
+  const chip = x => { const k = normName(x.name), warn = cnt[k] > 1 ? '<em class="gb-tag">重複</em>' : (roster.length && !inRoster.has(k) ? '<em class="gb-tag q">名單外</em>' : '');
+    return `<div class="gb-chip ${online[x.id] ? 'on' : 'off'} ${gbSel === x.id ? 'sel' : ''}" draggable="true" data-id="${x.id}" title="${online[x.id] ? '在線上' : '離線（平板關掉或睡著）'}">
+      <i class="gb-dot"></i><span class="gb-nm">${esc(x.name)}</span>${warn}
+      <button class="gb-ren" data-ren="${x.id}" aria-label="改名">✏️</button><button class="gb-del ${gbDel === x.id ? 'ask' : ''}" data-del="${x.id}" aria-label="刪除">${gbDel === x.id ? '確定刪除？' : '✕'}</button></div>`; };
+  const sig = JSON.stringify([list.map(x => [x.id, x.name, x.group, !!online[x.id]]), roster, gbSel, gbEdit, gbDel]);
+  if (el._sig === sig) { el.classList.remove('hidden'); return; }
+  el._sig = sig;
+  el.innerHTML = `<div class="sb-box gb-box"><div class="sb-head"><h2>👥 分組管理</h2><div style="display:flex;gap:8px"><button class="btn sm alt" id="gbRoster">📋 全班名單</button><button class="btn" id="gbX">關閉 ✕</button></div></div>
+    <p class="gb-stat">已加入 <b>${list.length}</b> 人${roster.length ? `／全班 <b>${roster.length}</b> 人・<span class="${missing.length ? 'bad' : 'ok'}">還沒加入 <b>${missing.length}</b> 人</span>` : ''}・<span class="${offN ? 'bad' : 'ok'}">離線 <b>${offN}</b> 人</span></p>
+    ${gbEdit ? `<div class="gb-edit"><label for="gbTa">貼上全班名單（一行一個名字，或用頓號分開；座號可以留著）</label><textarea id="gbTa" rows="6">${esc(roster.join('\n'))}</textarea>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="gbSave">儲存名單</button><button class="btn sm alt" id="gbCancel">取消</button></div></div>` : ''}
+    ${roster.length ? `<div class="gb-miss"><b>⚠️ 還沒加入：</b>${missing.map(n => `<span>${esc(n)}</span>`).join('') || '<span class="ok">全班都到齊了 🎉</span>'}</div>` : `<p class="small">先按「📋 全班名單」貼上名單，就能自動找出誰還沒加入。</p>`}
+    ${outside.length ? `<p class="small">「名單外」＝名字跟名單對不上（可能打錯字），點 ✏️ 幫他改名。</p>` : ''}
+    <p class="small">換組：把名字拖到另一組；或先點名字、再點要去的組。✕ 刪除重複或打錯的名字（學生平板會回到加入畫面）。灰點＝離線。</p>
+    <div class="gb-grid">${cols.map(g => { const ms = list.filter(x => (+x.group || 0) === g), isNew = g === maxG + 1;
+      return `<div class="gb-col ${isNew ? 'new' : ''} ${g && !isNew && ms.length === 1 ? 'warn' : ''}" data-g="${g}"><h3>${g === 0 ? '未分組' : isNew ? `＋ 第 ${g} 組` : `第 ${g} 組`} <small>${isNew ? '拖到這裡開新組' : ms.length + ' 人' + (g && ms.length === 1 ? '・只有 1 人' : '')}</small></h3>${ms.map(chip).join('')}</div>`; }).join('')}</div></div>`;
+  $('#gbX').onclick = () => { gbOpen = false; gbSel = null; drawGroups(); };
+  $('#gbRoster').onclick = () => { gbEdit = !gbEdit; drawGroups(); gbEdit && $('#gbTa')?.focus(); };
+  if (gbEdit) {
+    $('#gbSave').onclick = () => { const r = splitRoster($('#gbTa').value); try { localStorage.setItem('fwdeck-roster', JSON.stringify(r)); } catch (e) {} gbEdit = false; db.set(P() + '/meta/roster', r); };
+    $('#gbCancel').onclick = () => { gbEdit = false; drawGroups(); };
+  }
+  const move = (id, g) => { gbSel = null; if (+((R.students || {})[id] || {}).group === +g) return drawGroups(); db.update(`${P()}/students/${id}`, { group: +g }); };
+  $$('#groupBoard .gb-chip').forEach(c => {
+    c.ondragstart = e => { e.dataTransfer.setData('text/plain', c.dataset.id); c.classList.add('drag'); };
+    c.ondragend = () => c.classList.remove('drag');
+    c.onclick = e => { if (e.target.closest('button')) return; e.stopPropagation(); gbSel = gbSel === c.dataset.id ? null : c.dataset.id; gbDel = null; drawGroups(); };
+  });
+  $$('#groupBoard .gb-col').forEach(col => {
+    col.ondragover = e => { e.preventDefault(); col.classList.add('over'); };
+    col.ondragleave = () => col.classList.remove('over');
+    col.ondrop = e => { e.preventDefault(); col.classList.remove('over'); const id = e.dataTransfer.getData('text/plain'); if (id) move(id, col.dataset.g); };
+    col.onclick = () => { if (gbSel) move(gbSel, col.dataset.g); };
+  });
+  $$('#groupBoard [data-del]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); const id = b.dataset.del;
+    if (gbDel !== id) { gbDel = id; drawGroups(); clearTimeout(drawGroups._t); drawGroups._t = setTimeout(() => { gbDel = null; drawGroups(); }, 4000); return; }
+    gbDel = null; gbSel = null; db.remove(`${P()}/students/${id}`); db.remove(`${P()}/online/${id}`);
+  });
+  $$('#groupBoard [data-ren]').forEach(b => b.onclick = e => {
+    e.stopPropagation(); const id = b.dataset.ren, old = (R.students || {})[id]?.name || '';
+    const n = (prompt('把名字改成：', old) || '').trim(); if (n && n !== old) db.update(`${P()}/students/${id}`, { name: n });
+  });
+  el.classList.remove('hidden');
+}
+$('#groupBtn').onclick = () => { gbOpen = !gbOpen; if (gbOpen) { sbOpen = false; drawScore(); } $('#groupBoard')._sig = ''; drawGroups(); };
+$('#groupBoard').onclick = e => { if (e.target.id === 'groupBoard') { gbOpen = false; drawGroups(); } };
+
 const pop = id => { for (const p of ['#slideList', '#timerPop', '#morePop']) if (p !== id) $(p).classList.add('hidden'); $(id).classList.toggle('hidden'); };
 $('#listBtn').onclick = () => {
   $('#slideList').innerHTML = SLIDES.map((s, i) => `<button data-i="${i}" class="${i === idx() ? 'on' : ''}">${i + 1}. ${s.act ? `<span class="tag">${s.act}</span> ` : ''}${esc(s.title)}</button>`).join('');
@@ -111,7 +176,7 @@ $('#listBtn').onclick = () => {
   pop('#slideList');
 };
 $('#timerBtn').onclick = () => {
-  const sug = { reason: 3, sort: 4, video: 6, share: 4, game: R.meta.gameMin || 12, proposal: 8, decorate: 5, peer: 6, revise: 5, exit: 3 }[cur().kind];
+  const sug = { show: 5, reason: 3, sort: 4, video: 6, share: 4, game: R.meta.gameMin || 12, proposal: 8, decorate: 5, peer: 6, revise: 5, exit: 3 }[cur().kind];
   $('#timerPop').innerHTML = `<h3>倒數計時（學生平板也會顯示）</h3><div class="chips">${[1, 2, 3, 5, 8, 10, 12, 15].map(m => `<button class="chip ${m === sug ? 'on' : ''}" data-m="${m}">${m} 分</button>`).join('')}</div>
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm red" id="tStop">停止計時</button></div>`;
   $$('#timerPop [data-m]').forEach(b => b.onclick = () => { db.set(P() + '/state/timer', { end: now() + b.dataset.m * 60000, total: b.dataset.m * 60 }); pop('#timerPop'); });
@@ -149,6 +214,7 @@ const membersOf = g => students().filter(s => +s.group === +g);
 function tick() {
   if (cur()?.kind === 'trash') TG.sync();
   if (cur()?.kind === 'video') NV.sync();
+  const shT = $('#showT'), sh = st().show; if (shT && sh && sh.end) { const l = Math.ceil((sh.end - now()) / 1000); shT.textContent = l > 0 ? l : '時間到！'; shT.classList.toggle('low', l <= 5); }
   const t = st().timer, el = $('#tmr');
   if (!el) return;
   if (!t) { el.classList.add('hidden'); return; }
@@ -189,6 +255,7 @@ function render() {
   if (s.kind === 'video') NV.sync();
   if (s.kind === 'story') storySync(s);
   if (sbOpen) drawScore();
+  if (gbOpen) drawGroups();
 }
 
 const doneCount = id => Object.keys(resp(id)).length;
@@ -237,12 +304,14 @@ const revealed = s => !!(st().reveal || {})[s.id];
 const TG = makeTeacher({ $, db, path: P, state: st, menu: () => R.meta.menu || DEFAULT_MENU, resp: () => resp('tg'), count: () => students().length, now, secs: () => R.meta.secs || 15 });
 const NV = makeNews({ $, db, path: P, state: st, resp: () => resp('clip'), count: () => students().length });
 const V = {
-  story: s => `<div class="sty"><div class="sty-hearts" id="styH">${Array.from({ length: 6 }, (_, k) => `<i class="${k < (s.drain ? 6 : (s.hearts || 1)) ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="sty-mission hidden" id="styM"><small>${s.m === 7 ? '' : '新任務'}</small>${esc(MISSIONS[s.m])}</div>
+  story: s => `<div class="sty"><div class="sty-hearts" id="styH">${Array.from({ length: 6 }, (_, k) => `<i class="${k < prevHearts(s) ? 'on' : ''}"></i>`).join('')}<b class="sty-hplus hidden" id="styHp"></b></div>
+    <div class="sty-mission hidden" id="styM"><small>${s.m === 7 ? '' : SLIDES.some(x => x.kind === 'story' && x.m === s.m && SLIDES.indexOf(x) < SLIDES.indexOf(s)) ? '✔ 任務進行中' : '新任務'}</small>${esc(MISSIONS[s.m])}</div>
     <img class="sty-mascot" id="styFace" src="story/${s.lines[0].f}.png" alt="剩結食">
     <div class="sty-q hidden" id="styQ"></div>
     <div class="sty-box" id="styBox"><div class="sty-name">剩結食</div><div class="sty-text" id="styText"></div><div class="sty-next">▼ 點一下對話框跳到下一句</div></div></div>`,
   trash: s => teacherShell(),
+  agenda: s => `<div class="agd"><div class="agd-goal"><h3>🎯 今天下課前，我能夠……</h3><ol>${GOALS.map(g => `<li>${esc(g)}</li>`).join('')}</ol></div>
+    <div class="agd-flow"><h3>🗺️ 任務路線</h3>${AGENDA.map(([i, t, d], k) => `<div class="agd-step"><b>${k + 1}</b><span class="agd-ic">${i}</span><span class="agd-t">${esc(t)}</span><em>${d}</em></div>`).join('')}</div></div>`,
   cover: s => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;position:relative">
       <div class="pixtitle" style="font-size:140px">BANG！</div>
       <div class="pixtitle" style="font-size:96px">逃出廚餘場</div>
@@ -276,6 +345,18 @@ const V = {
       ${s.tag ? `<div><span class="tag" style="font-size:28px;background:var(--red)">${esc(s.tag)}</span></div>` : ''}
       <div class="box t-big" style="padding:30px 40px">${esc(s.q)}</div>
       ${revealed(s) ? wall(vals(resp(s.id)).filter(Boolean).map(esc)) : answered(s.id)}</div>`,
+  show: s => {
+    const sh = st().show || {}, done = sh.done || {}, gs = groupScores(R), sc = g => gs.find(x => x.g === +g) || { total: 0, members: [] };
+    if (sh.g) { const g = sh.g, x = sc(g);
+      return `<div class="show-spot"><div class="show-mon">${monsterSVG(g, x.total, 260)}</div>
+        <div class="show-info"><div class="show-now">🎤 發表中</div><h2>第 ${g} 組</h2><p class="show-names">${x.members.map(m => esc(m.name)).join('、')}</p>
+          <div class="show-t" id="showT">30</div>
+          <div class="show-say" id="showSay">${sh.say ? `<img src="story/happy.png" alt=""><span>剩結食：${esc(sh.say)}</span>` : ''}</div>
+          <div class="show-btns"><button class="btn alt" id="shSay">🍙 剩結食講評</button><button class="btn" data-sb="3">＋3</button><button class="btn" data-sb="5">＋5</button><button class="btn red" id="shNext">下一組 ▶︎</button><button class="btn alt" id="shBack">看全部組別</button></div></div></div>`; }
+    const gl = groupsList();
+    return `<div class="show-wrap"><div class="show-grid">${gl.map(g => { const x = sc(g); return `<button class="show-card ${done[g] ? 'done' : ''}" data-sg="${g}">${monsterSVG(g, x.total, 90)}<b>第 ${g} 組</b>${done[g] ? '<em>✔ 發表完</em>' : ''}</button>`; }).join('') || '<p class="t-card" style="color:#fff">還沒有組別</p>'}</div>
+      <div class="show-tip"><button class="btn" id="shRand">🎲 抽一組</button>　點一組開始發表，每組 30 秒；剩結食當評審，講得好就加分！</div></div>`;
+  },
   statement: s => `<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:24px">
       <div class="box t-big" style="padding:40px">${esc(s.q || '')}</div>
       ${s.note ? `<div class="t-card" style="color:#fff;font-weight:700;text-align:center;text-shadow:2px 2px 0 #1b3d1f">${esc(s.note)}</div>` : ''}
@@ -384,9 +465,23 @@ function storySync(s) {
     storyShown = true; stopStory();
     const A = s.after; $('#styFace').src = `story/${A.f}.png`; $('#styFace').className = 'sty-mascot bob';
     $('#styText').textContent = A.t.replace('{top}', r.length ? s.opts[top] : '……'); $('#styM').classList.remove('hidden');
-    if (s.m === 7) $$('#styH i').forEach(h => h.classList.add('on'));
+    const f = prevHearts(s); if ((s.hearts ?? f) > f && !$$('#styH i.gain').length) setHearts(f, s.hearts);
   }
   if (!on && storyShown) { storyShown = false; $('#styM').classList.add('hidden'); }
+}
+// 愛心：每一頁劇情先顯示上一頁的愛心數，再變成這一頁的（掉愛心或回愛心）
+function prevHearts(s) { let h = 3; for (const x of SLIDES) { if (x === s) break; if (x.kind === 'story' && x.hearts != null) h = x.hearts; } return h; }
+function heartStep(s, li) {
+  const from = prevHearts(s), to = s.hearts ?? from; if (from === to) return;
+  const at = to < from ? 1 : (s.q ? 99 : 0); if (li !== at) return;  // 掉愛心配第 2 句；回愛心配第 1 句（有問題的頁，揭曉後才回）
+  setHearts(from, to);
+}
+function setHearts(from, to) {
+  const hs = $$('#styH i'); if (!hs.length) return;
+  // 不放進 storyT：老師快速按 → 跳句時，愛心動畫也要跑完
+  if (to < from) for (let k = from - 1, n = 0; k >= to; k--, n++) setTimeout(() => { hs[k].classList.remove('on'); hs[k].classList.add('lost'); }, n * 350);
+  else { for (let k = from, n = 0; k < to; k++, n++) setTimeout(() => { hs[k].classList.add('on', 'gain'); }, n * 400);
+    const p = $('#styHp'); if (p) { p.textContent = `+${to - from} ❤`; p.classList.remove('hidden'); } }
 }
 function runStory(s) {
   const box = $('#styText'), face = $('#styFace'); if (!box) return;
@@ -399,7 +494,7 @@ function runStory(s) {
   };
   const finish = () => {
     typing = false; box.textContent = full;
-    if (s.drain && li === 1) $$('#styH i.on').slice(1).reverse().forEach((h, k) => storyT.push(setTimeout(() => { h.classList.remove('on'); h.classList.add('lost'); }, k * 350)));
+    heartStep(s, li);
     if (li < s.lines.length - 1) storyT.push(setTimeout(() => show(li + 1), 2400));
     else if (!s.q) storyT.push(setTimeout(() => $('#styM').classList.remove('hidden'), 600));
     else { storyAsked = true; storySync(s); }
@@ -415,7 +510,17 @@ function runStory(s) {
   $('#styBox').onclick = () => storyCtl.next();
   storyAsked = false; storyShown = false; show(0);
 }
+const SAYS = ['證據講得好清楚，我好感動！', '這個方法明天就可以做到！', '你們有想到困難怎麼解決，超厲害！', '標語好好記，我要貼在餐桶上！', '分工合作的樣子好像真正的特攻隊！', '有用到午餐紀錄的資料，好有說服力！'];
+function showGo(g) { const sh = st().show || {}; db.set(P() + '/state/show', { done: { ...(sh.done || {}), [g]: true }, g: +g, end: now() + 30000 }); }
+function showNext() { const sh = st().show || {}, done = sh.done || {}, left = groupsList().filter(g => !done[g]); if (left.length) { showGo(left[0]); return true; } if (sh.g) { db.update(P() + '/state/show', { g: null }); return true; } return false; }
 function bind(s) {
+  $$('#stage [data-sg]').forEach(c => c.onclick = () => showGo(c.dataset.sg));
+  const sr = $('#shRand'); if (sr) sr.onclick = () => { const done = (st().show || {}).done || {}, l = groupsList().filter(g => !done[g]); if (l.length) showGo(l[Math.floor(Math.random() * l.length)]); };
+  const sn = $('#shNext'); if (sn) sn.onclick = showNext;
+  const sbk = $('#shBack'); if (sbk) sbk.onclick = () => db.update(P() + '/state/show', { g: null });
+  const ss = $('#shSay'); if (ss) ss.onclick = () => db.update(P() + '/state/show', { say: SAYS[Math.floor(Math.random() * SAYS.length)] });
+  $$('#stage [data-sb]').forEach(b => b.onclick = () => { const g = (st().show || {}).g, n = +b.dataset.sb; if (!g) return; db.set(`${P()}/bonus/${g}`, (+((R.bonus || {})[g]) || 0) + n);
+    const rc = b.getBoundingClientRect(), f = document.createElement('div'); f.className = 'sb-float'; f.textContent = '+' + n; f.style.left = (rc.left + rc.width / 2) + 'px'; f.style.top = rc.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); });
   $$('#stage [data-g]').forEach(c => c.onclick = () => { zoomG = c.dataset.g; render(); });
   const z = $('#zClose'); if (z) z.onclick = () => { zoomG = null; render(); };
   const d = $('#draftBtn'); if (d) d.onclick = () => db.set(P() + '/state/reveal/draft', !(st().reveal || {}).draft);

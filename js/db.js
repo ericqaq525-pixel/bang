@@ -28,6 +28,7 @@ function localAdapter() {
     async update(p, obj) { for (const k in obj) write(p + '/' + k, obj[k]); commit(); },
     async get(p) { return getAt(p) ?? null; },
     async remove(p) { write(p, null); commit(); },
+    presence(p) { write(p, true); commit(); addEventListener('pagehide', () => { write(p, null); save(); ch && ch.postMessage(1); }); },
     on(p, cb) { const s = { path: p, cb, last: undefined }; subs.add(s); const v = getAt(p); s.last = JSON.stringify(v ?? null); setTimeout(() => cb(v ?? null), 0); return () => subs.delete(s); },
   };
 }
@@ -44,6 +45,8 @@ async function firebaseAdapter() {
     get: async p => (await db.get(r(p))).val(),
     remove: p => db.remove(r(p)),
     on(p, cb) { return db.onValue(r(p), s => cb(s.val())); },
+    // 在線狀態：斷線（關掉分頁、平板睡著）時 Firebase 自動刪掉這個節點
+    presence(p) { db.onValue(r('.info/connected'), s => { if (s.val() === true) { db.onDisconnect(r(p)).remove().then(() => db.set(r(p), true)); } }); },
   };
 }
 

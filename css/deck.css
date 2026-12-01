@@ -484,3 +484,55 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .sc.bump{animation:tgPop .5s cubic-bezier(.3,1.8,.5,1)}
 
 .paper{background:#fff3bf;border:4px dashed #111;padding:12px 14px;font-weight:800;font-size:20px;margin:6px 0 12px}
+
+/* 分組管理 */
+.gb-box{width:min(1500px,100%)}
+.gb-stat{font-size:24px;font-weight:800;margin:6px 0}.gb-stat .bad{color:#d6336c}.gb-stat .ok{color:#2b8a3e}
+.gb-miss{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#fff0f3;border:4px solid #d6336c;padding:8px 12px;margin:8px 0;font-size:20px}
+.gb-miss span{background:#fff;border:3px solid #d6336c;padding:2px 10px;font-weight:800}.gb-miss span.ok{border-color:#2b8a3e;color:#2b8a3e}
+.gb-edit{background:#fffbe6;border:4px solid #111;padding:10px 12px;margin:8px 0}.gb-edit label{font-weight:800;display:block;margin-bottom:6px}
+.gb-edit textarea{width:100%;font:inherit;font-size:20px;border:3px solid #111;padding:6px}
+.gb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:10px}
+.gb-col{border:5px solid #111;background:#eaf6ff;padding:8px;min-height:120px;cursor:pointer}
+.gb-col h3{font-size:22px;margin:0 0 6px}.gb-col h3 small{font-size:15px;color:#555;font-weight:700}
+.gb-col.warn{background:#fff4c2}.gb-col.new{background:#fff;border-style:dashed;opacity:.8}.gb-col.over{outline:5px solid #ffb300;outline-offset:-10px}
+.gb-chip{display:flex;align-items:center;gap:6px;background:#fff;border:3px solid #111;padding:4px 6px;margin:5px 0;font-size:20px;font-weight:800;cursor:grab;user-select:none}
+.gb-chip.sel{background:#ffd43b;box-shadow:0 0 0 3px #111}.gb-chip.drag{opacity:.4}.gb-chip.off .gb-nm{color:#888}
+.gb-dot{width:12px;height:12px;border-radius:50%;background:#2fb344;flex:none}.gb-chip.off .gb-dot{background:#bbb}
+.gb-nm{flex:1;min-width:4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gb-tag{font-style:normal;font-size:13px;background:#d6336c;color:#fff;padding:0 5px;white-space:nowrap}.gb-tag.q{background:#f08c00}
+.gb-chip button{border:0;background:none;font-size:16px;cursor:pointer;padding:2px 4px}
+.gb-del.ask{background:#d6336c;color:#fff;font-size:14px;font-weight:900;white-space:nowrap}
+
+.sty-hearts i.gain{animation:hGain .6s cubic-bezier(.3,1.8,.5,1)}
+@keyframes hGain{0%{transform:scale(0)}60%{transform:scale(1.5)}100%{transform:scale(1)}}
+.sty-hplus{align-self:center;margin-left:8px;font-size:36px;color:#ff4d6d;text-shadow:3px 3px 0 #111;animation:hGain .6s}
+
+/* 發表會 */
+.show-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:18px;width:100%}
+.show-card{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border:6px solid #111;box-shadow:6px 6px 0 rgba(0,0,0,.3);padding:12px;font:inherit;font-size:30px;font-weight:900;cursor:pointer}
+.show-card.done{background:#d3f9d8;opacity:.75}.show-card em{font-style:normal;font-size:20px;color:#2b8a3e}
+.show-tip{margin-top:20px;color:#fff;font-size:26px;font-weight:800;text-shadow:2px 2px 0 #1b3d1f;display:flex;align-items:center}
+.show-spot{display:flex;gap:40px;align-items:center;width:100%;background:#fff;border:8px solid #111;box-shadow:12px 12px 0 rgba(0,0,0,.3);padding:30px 40px}
+.show-mon .mon{animation:styBob 1.4s ease-in-out infinite}
+.show-info{flex:1}.show-info h2{font-size:80px;margin:0}
+.show-now{display:inline-block;background:#d6336c;color:#fff;font-weight:900;font-size:26px;padding:2px 14px}
+.show-names{font-size:32px;font-weight:800;margin:6px 0}
+.show-t{font-size:110px;font-weight:900;line-height:1;color:#111}.show-t.low{color:#d6336c}
+.show-say{min-height:90px;display:flex;align-items:center;gap:12px;font-size:30px;font-weight:800}.show-say img{width:90px;height:90px}
+.show-btns{display:flex;gap:10px;flex-wrap:wrap}
+
+.show-wrap{display:flex;flex-direction:column;width:100%;align-self:flex-start}
+.show-grid{align-items:start}
+.sty-hearts{position:absolute}.sty-hplus{position:absolute;left:0;top:52px;margin:0;white-space:nowrap}
+
+/* 今天的任務 */
+.agd{display:grid;grid-template-columns:1.15fr 1fr;gap:28px;width:100%;align-self:stretch}
+.agd h3{font-size:32px;margin:0 0 12px}
+.agd-goal,.agd-flow{background:#fff;border:6px solid #111;box-shadow:8px 8px 0 rgba(0,0,0,.3);padding:20px 26px}
+.agd-goal ol{margin:0;padding-left:1.4em;font-size:28px;font-weight:800;line-height:1.45}.agd-goal li{margin:8px 0}
+.agd-step{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;padding:7px 0;border-bottom:3px dashed #ccc}.agd-step:last-child{border:0}
+.agd-step b{width:40px;height:40px;display:grid;place-items:center;background:#ffd43b;border:3px solid #111;flex:none}
+.agd-ic{font-size:30px}.agd-t{flex:1}.agd-step em{font-style:normal;font-size:18px;background:#e7f1fb;border:2px solid #111;padding:1px 8px;white-space:nowrap}
+.agd-s{font-size:20px;font-weight:700;line-height:1.5}
+.agd{align-items:start}

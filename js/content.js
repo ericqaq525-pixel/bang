@@ -16,71 +16,79 @@ export const PROP_FIELDS = [
   { k: 'f2', t: '2. 我們提出的解決方法', ph: '我們想先試＿＿＿＿。在＿＿＿＿的時候，由＿＿＿＿來做。' },
   { k: 'f3', t: '3. 可能遇到的困難與改善方式', ph: '這個方法可能會遇到＿＿＿＿。如果發生，我們可以＿＿＿＿。' },
 ];
+// 今天的任務：學習目標＋流程（第 2 頁）
+export const GOALS = [
+  '說出營養午餐的剩食被倒掉後去了哪裡，每一站要花哪些成本',
+  '從資料找出剩食的原因，知道什麼是「源頭減量」',
+  '和夥伴合作，用證據選出減少剩食的方法，寫成救援計畫書',
+  '訂下一件自己明天吃午餐就能做到的事',
+];
+export const AGENDA = [
+  ['🍽️', '這道菜你會吃完嗎？', '平板'], ['🎬', '追蹤剩結食的旅程', '影片＋平板'], ['🔍', '找出救剩結食的方法', '短劇＋平板'],
+  ['🔐', '密室逃脫', '平板'], ['📝', '寫救援計畫書', '紙本'], ['🎤', '發表會＋任務卡', '紙本＋平板'],
+];
 export const PEER_Q = ['你們小組是根據哪筆資料決定的呢？', '如果發生＿＿＿，你們會怎麼調整？', '我覺得提案可以這樣改善⋯'];
 export const SELF = ['我能找出一筆資料，說明午餐為什麼會有剩食。', '我能說明我們小組為什麼選這個方法。', '我能想到實施時可能遇到的問題，以及可以怎麼調整。'];
 
 // act：教案活動；e：4E 階段
 export const SLIDES = [
   { id: 'cover', kind: 'cover', canva: 'c01', e: '', act: '', title: 'BANG！逃出廚餘場', sub: '救救剩結食' },
+  { id: 'agenda', kind: 'agenda', e: '投入 Engage', act: '活動一', title: '今天的任務', sub: '一節課，一起救出剩結食！' },
   { id: 'menu', kind: 'statement', canva: 'c02', e: '投入 Engage', act: '活動一', title: '我們的營養午餐' },
   { id: 'join', kind: 'join', canva: 'c03', e: '投入 Engage', act: '活動一', title: '掃描 QR CODE', sub: '用平板掃描 QR Code，或輸入課堂代碼加入' },
   { id: 'tg', kind: 'trash', e: '投入 Engage', act: '活動一', title: '這道菜你會吃完嗎？', sub: '全班有 1/4 以上的人會剩下來，這道菜就會被丟進廚餘桶！' },
-  { id: 'st1', kind: 'story', m: 1, e: '投入 Engage', act: '活動一', title: '剩結食登場！', lines: [
+  { id: 'st1', kind: 'story', m: 1, hearts: 3, e: '投入 Engage', act: '活動一', title: '剩結食登場！', lines: [
     { f: 'shock', t: '咳咳咳……是誰把廚餘桶炸開的啦！' },
     { f: 'cry', t: '我是「剩結食」，本來是今天午餐的飯糰，結果只被咬了兩口就被倒掉了……' },
     { f: 'normal', t: '你們猜猜看，我為什麼會被倒掉？用平板選一個！' }],
     q: '剩結食為什麼會被倒掉？', opts: ['不好吃', '份量太多吃不完', '吃飯時間不夠', '先吃別的就飽了'],
     after: { f: 'normal', t: '最多人選「{top}」！原來剩食不只是因為不好吃，份量和時間也有關係。那……我被倒掉之後，會去哪裡呢？' } },
-  { id: 'st2', kind: 'story', m: 2, e: '探索 Explore', act: '活動二', title: '成立午餐特攻隊', lines: [
+  { id: 'st2', kind: 'story', m: 2, hearts: 3, e: '探索 Explore', act: '活動二', title: '成立午餐特攻隊', lines: [
     { f: 'happy', t: '你們願意幫我？太感動了，飯粒都要掉下來了！' },
     { f: 'normal', t: '我在清運車上偷偷裝了監視器，可以拍到我被載去哪裡。' },
     { f: 'proud', t: '先猜猜看：我最後會被送去哪裡？' }],
     q: '剩結食最後會被送去哪裡？', opts: ['焚化爐燒掉', '做成堆肥', '送去養豬', '直接消失不見'],
-    after: { f: 'proud', t: '大家猜「{top}」！答案就在監視器影片裡。先找一位夥伴，兩人一組成立特攻隊！' } },
-  { id: 'pairs', kind: 'pairs', canva: 'c06', e: '探索 Explore', act: '活動二', title: '分組ing⋯', sub: '找到你的夥伴，兩人一組' },
+    after: { f: 'proud', t: '大家猜「{top}」！答案就在監視器影片裡。跟同組夥伴一起看，一人負責一種線索！' } },
   { id: 'roles', kind: 'roles', canva: 'c07', e: '探索 Explore', act: '活動二', title: '分工合作看影片找線索', sub: '兩人一組，一人記錄一件事' },
   { id: 'video', kind: 'video', canva: 'c08v', e: '探索 Explore', act: '活動二', title: '影片欣賞', sub: '邊看邊記線索，影片暫停時猜猜看！' },
+  { id: 'sort', kind: 'sort', canva: 'c12', e: '探索 Explore', act: '活動二', title: '廚餘流程大排序', sub: '排出心目中的「廚餘處理流程」！' },
   { id: 'share', kind: 'share', canva: 'c09', e: '探索 Explore', act: '活動二', title: '小組分享', sub: '兩人用說的分享：廚餘最後去了哪裡？如何被處理？' },
-  { id: 'aha1', kind: 'statement', canva: 'c10', e: '探索 Explore', act: '活動二', title: '啊！原來是這樣', q: '每個處理步驟都要花費人力、油料與經費。' },
-  { id: 'sort', kind: 'sort', canva: 'c12', e: '探索 Explore', act: '活動三', title: '廚餘流程大排序', sub: '排出心目中的「廚餘處理流程」！' },
-  { id: 'st3', kind: 'story', m: 3, hearts: 1, drain: true, e: '探索 Explore', act: '活動三', title: '剩結食的愛心不見了', lines: [
-    { f: 'shock', t: '什麼！原來我要經過這麼多站？' },
+  { id: 'st3', kind: 'story', m: 3, hearts: 0, drain: true, e: '探索 Explore', act: '活動三', title: '剩結食的愛心不見了', lines: [
+    { f: 'shock', t: '什麼！原來我被倒掉之後，還要經過這麼多站？' },
     { f: 'sad', t: '每一站都要花人力、油料和經費……我的愛心一顆一顆不見了 QQ' },
-    { f: 'normal', t: '如果要救我，你覺得哪一個方法最有效？' }],
-    q: '哪一個方法最能救剩結食？', a: 2, opts: ['把我送去做堆肥', '多派幾台清運車', '一開始就不要把我剩下', '把我送去焚化爐'],
-    after: { f: 'proud', t: '正確答案是「一開始就不要把我剩下」！為什麼呢？看看五年三班的午餐紀錄就知道！' } },
+    { f: 'normal', t: '要怎麼救我？答案藏在五年三班的午餐紀錄裡，快去找找看！' }] },
   { id: 'data', kind: 'data', e: '探索 Explore', act: '活動三', title: '五年三班的午餐紀錄', sub: '為什麼飯菜有剩，卻還有人吃不夠？' },
-  { id: 'truth', kind: 'statement', canva: 'c14', e: '探索 Explore', act: '活動三', title: '啊！原來是這樣', q: '從「源頭減量」！', note: '在食物被倒掉以前，先從供餐、盛餐或用餐方式想辦法減少剩食。' },
-  { id: 'st4', kind: 'story', m: 4, hearts: 3, e: '實作 Engineer', act: '活動四', title: '緊急求救訊號！', lines: [
+  { id: 'st3q', kind: 'story', m: 3, hearts: 1, e: '探索 Explore', act: '活動三', title: '找到救我的方法了嗎？', lines: [
+    { f: 'normal', t: '你們看完午餐紀錄了！飯菜明明有剩，卻還有人吃不夠……' },
+    { f: 'proud', t: '所以，到底哪一個方法最能救我？用平板選一個！' }],
+    q: '哪一個方法最能救剩結食？', a: 2, opts: ['把我送去做堆肥', '多派幾台清運車', '一開始就不要把我剩下', '把我送去焚化爐'],
+    after: { f: 'happy', t: '答對了！在食物被倒掉以前就想辦法，叫做「源頭減量」！我的愛心回來一顆了！' } },
+  { id: 'tf', kind: 'tf', e: '探索 Explore', act: '活動三', title: 'TRUE OR FALSE', sub: '剛剛學到的，考考你！' },
+  { id: 'st4', kind: 'story', m: 4, hearts: 1, e: '實作 Engineer', act: '活動四', title: '緊急求救訊號！', lines: [
     { f: 'shock', t: '嗶嗶嗶！收到緊急求救訊號！五年三班的剩結食夥伴被關在廚餘場的籠子裡！' },
     { f: 'proud', t: '籠子有密碼鎖。密碼藏在線索裡，而且一半的線索在 A 同學、一半在 B 同學的平板上。' },
     { f: 'normal', t: '清運車快到了，午餐特攻隊，出發！' }] },
-  { id: 'gamepreview', kind: 'statement', canva: 'c16', e: '實作 Engineer', act: '活動四', title: '密室逃脫：BANG！逃出廚餘場', q: '跟著五年三班的餐桶走進廚餘場，門卻關上了！' },
-  { id: 'gameintro', kind: 'statement', canva: 'c17', e: '實作 Engineer', act: '活動四', title: '遊戲任務', q: '在清運車抵達前，查出剩食原因！最終，各組提出「改善提案書」。' },
+  { id: 'gameintro', kind: 'statement', canva: 'c17', e: '實作 Engineer', act: '活動四', title: '密室逃脫：遊戲任務', q: '跟著餐桶走進廚餘場，門卻關上了！在清運車抵達前查出剩食原因，打開籠子！' },
   { id: 'game', kind: 'game', canva: 'c18', e: '實作 Engineer', act: '活動四', title: '密室逃脫ing', sub: '一起逃出「廚餘場」吧！' },
-  { id: 'st5', kind: 'story', m: 5, hearts: 4, e: '實作 Engineer', act: '活動五', title: '救援還沒結束', lines: [
-    { f: 'happy', t: '哇！你們把夥伴救出來了，太厲害了！' },
+  { id: 'st5', kind: 'story', m: 5, hearts: 3, e: '實作 Engineer', act: '活動五', title: '救援還沒結束', lines: [
+    { f: 'happy', t: '哇！你們把夥伴救出來了，我的愛心又回來兩顆！' },
     { f: 'sad', t: '可是……明天的午餐，還是會有新的剩結食誕生耶。' },
-    { f: 'normal', t: '你們在遊戲裡選的方法，是在午餐的哪一個時候做的？' }],
+    { f: 'normal', t: '看看平板上的遊戲紀錄，你們逃出來時選了哪一個時候？兩個人先講好，再用平板選！' }],
     q: '你們的方法在午餐的哪個時候做？', opts: ['供餐：廚房準備多少', '盛餐：第一輪打多少', '用餐：吃的時候', '添飯：第二輪'],
     after: { f: 'proud', t: '最多組選「{top}」！把這個方法寫進救援計畫書第 2 格，第 1 格寫你們找到的證據！' } },
   { id: 'proposal', kind: 'proposal', canva: 'c19', hl: 0, e: '實作 Engineer', act: '活動五', title: '營養午餐剩食減量行動提案', sub: '回應提案單上 3 項問題，完成初稿' },
-  { id: 'compare', kind: 'compare', canva: 'c19', hl: 1, e: '實作 Engineer', act: '活動五', title: '和網頁上最終的提案有什麼不同？', sub: '圈出一處可以補上證據、寫清楚做法或補充困難的地方' },
-  { id: 'decorate', kind: 'decorate', canva: 'c19', hl: 2, e: '實作 Engineer', act: '活動五', title: '畫上插圖或一句標語吧！', sub: '一人畫圖、一人寫標語' },
   { id: 'peer', kind: 'peer', canva: 'c20', e: '評估 Evaluate', act: '活動六', title: '組間互學', sub: '相鄰兩組分享提案，彼此互相提問＆建議' },
-  { id: 'revise', kind: 'revise', canva: 'c21', e: '評估 Evaluate', act: '活動六', title: '修改我們的提案', sub: '選擇一個問題，補充證據、調整提案或完善方法' },
+  { id: 'revise', kind: 'revise', canva: 'c21', e: '評估 Evaluate', act: '活動六', title: '修改提案＋畫插圖', sub: '用另一色筆改一處，再一人畫插圖、一人寫標語' },
+  { id: 'show', kind: 'show', e: '評估 Evaluate', act: '活動六', title: '救援計畫發表會', sub: '每組 30 秒：「我們發現＿＿，所以我們要＿＿！」' },
   { id: 'st6', kind: 'story', m: 6, hearts: 5, e: '評估 Evaluate', act: '活動六', title: '最後一個任務', lines: [
-    { f: 'normal', t: '你們的救援計畫書越改越厲害了！' },
+    { f: 'happy', t: '你們的救援計畫太精彩了！我的愛心又回來兩顆！' },
     { f: 'proud', t: '最後一個任務：每個人領一張「明天要執行的任務卡」。' },
     { f: 'happy', t: '只要每個人做到一件小事，就不會再有剩結食了！' }] },
   { id: 'exit', kind: 'exit', canva: 'c22', e: '評估 Evaluate', act: '活動六', title: '我可以怎麼做⋯', sub: '個人出場券' },
-  { id: 'tf', kind: 'tf', e: '評估 Evaluate', act: '活動六', title: 'TRUE OR FALSE', sub: '' },
   { id: 'st7', kind: 'story', m: 7, hearts: 6, e: '評估 Evaluate', act: '活動六', title: '任務完成！', lines: [
     { f: 'happy', t: '謝謝午餐特攻隊！我的愛心全部回來了！' },
     { f: 'proud', t: '明天吃營養午餐的時候，記得你的任務卡喔！' },
-    { f: 'normal', t: '最後，今天的任務你給自己幾顆星？' }],
-    q: '今天的任務，你給自己幾顆星？', opts: ['⭐', '⭐⭐', '⭐⭐⭐'],
-    after: { f: 'happy', t: '大家辛苦了！我們下次見～（不過最好不要再見啦！）' } },
+    { f: 'happy', t: '大家辛苦了！我們下次見～（不過最好不要再見啦！）' }] },
   { id: 'end', kind: 'end', canva: 'c23', e: '', act: '', title: '恭喜大家今天成功完成任務！', sub: '以後也要繼續減少生活中的剩食唷！' },
   { id: 'self', kind: 'self', e: '評估 Evaluate', act: '課後', title: '學生自評', sub: '勾選「我可以做到」或「我還需要提示」' },
 ];

@@ -3,7 +3,7 @@ import { $, $$, esc, nl, QS, vals, ents, myId, debounce, sprite, kidFor, hashStr
 import { studentView, tally } from './trashgame.js';
 import { studentView as newsView, CLIP } from './newsclip.js';
 import { scoreOf, groupScores, monsterSVG } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA } from './content.js';
 
 const db = await connectDB();
 const sid = myId(db.mode === 'local');
@@ -46,7 +46,8 @@ function enter() {
   $('#join').classList.add('hidden'); $('#app').classList.remove('hidden');
   db.on(P() + '/state', v => { ROOM.state = v || {}; changed(); });
   db.on(P() + '/meta', v => { ROOM.meta = v || {}; changed(); });
-  db.on(P() + '/students', v => { ROOM.students = v || {}; const m = (v || {})[sid]; if (m) me = { name: m.name, group: m.group }; changed(); });
+  db.presence(`${P()}/online/${sid}`);
+  db.on(P() + '/students', v => { ROOM.students = v || {}; const m = (v || {})[sid]; if (m) me = { name: m.name, group: m.group }; else if (me) return kicked(); changed(); });
   db.on(P() + '/group', v => { ROOM.group = v || {}; changed(); });
   db.on(`${P()}/game/${sid}`, v => { GM = v; drawScore(); });
   db.on(`${P()}/resp`, v => { RESP = v || {}; drawScore(); });
@@ -54,6 +55,13 @@ function enter() {
   db.on(`${P()}/bonus`, v => { BONUS = v || {}; drawScore(); });
   setInterval(tick, 500);
 }
+
+// 老師把這筆名字刪掉了 → 回到加入畫面
+function kicked() {
+  try { localStorage.removeItem('fwdeck-room'); sessionStorage.removeItem('fwdeck-room'); } catch (e) {}
+  const u = new URL(location.href); u.searchParams.set('room', code); u.searchParams.set('kicked', '1'); location.replace(u.href);
+}
+if (QS.get('kicked')) { $('#jErr').textContent = '老師把你移出名單了，請確認名字和組別後重新加入。'; history.replaceState(null, '', location.href.replace(/[?&]kicked=1/, '')); }
 
 // ---------- 共用 ----------
 const st = () => ROOM.state || {};
@@ -87,7 +95,7 @@ async function changed() {
   $('#who').textContent = `${me.name}｜第 ${me.group} 組`;
   $('#pg').textContent = `${(st().slide || 0) + 1}/${SLIDES.length}`;
   $('#mis').textContent = s.mission ? `🍙 ${MISSIONS[s.mission]}` : '';
-  const k = [s.id, r[s.id] ? 1 : 0, s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'video' ? `${st().clip?.cp}-${st().clip?.phase}` : '', myG()].join('|');
+  const k = [s.id, r[s.id] ? 1 : 0, s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'video' ? `${st().clip?.cp}-${st().clip?.phase}` : '', s.kind === 'show' ? st().show?.g : '', myG()].join('|');
   postToGame();
   if (k === key) { live[s.kind]?.(s); return; }
   key = k;
@@ -115,6 +123,7 @@ const V = {
       <div class="s-q">${esc(s.q)}</div><div class="sts-opts">${s.opts.map((o, j) => `<button class="opt ${mine === j ? 'on' : ''}" data-j="${j}">${esc(o)}</button>`).join('')}</div>
       <p class="small" style="text-align:center">老師揭曉前都可以改，答案會出現在大螢幕上</p></div>`; },
   cover: () => waitBox('準備好了嗎？老師要開始囉！'),
+  agenda: () => `<div class="s-q">🎯 今天下課前，我能夠……</div><ol class="agd-s">${GOALS.map(g => `<li>${esc(g)}</li>`).join('')}</ol>`,
   join: () => waitBox(`你已經加入了！夥伴：${mates().map(esc).join('、') || '還沒有人選你的組'}`),
   statement: s => `<div class="s-q">${esc(s.q || '')}</div>${s.note ? `<p>${esc(s.note)}</p>` : ''}`,
   end: () => `<div class="wait">${['player', 'boy', 'girl'].map((k, i) => sprite(k, 80, 1, i)).join('')}<p class="s-q" style="text-align:center">恭喜你今天成功完成任務！<br>以後也要繼續減少生活中的剩食唷！</p></div>`,
@@ -142,17 +151,22 @@ const V = {
   game: () => `<div class="s-q">在清運車抵達前，解開兩道鎖、逃出廚餘場！<br><span class="small">和夥伴一起讀線索、做決定。各組的方法可以不一樣，只要說得出理由。</span></div>
     <button class="btn" id="play" style="width:100%;font-size:24px;min-height:70px">${GM?.escaped ? '再看一次我的紀錄' : GM ? '繼續遊戲 ▶︎' : '開始密室逃脫 ▶︎'}</button><div id="gstat" style="margin-top:10px"></div>`,
   proposal: () => `<div class="paper">📝 這一段寫在<b>紙本提案單</b>上，平板可以放旁邊參考。</div>
+    <div class="paper" style="margin-top:10px">✅ 寫之前先講好：<b>兩關選一個</b>你們最想明天就做的方法。<br>⚠️ 遊戲只給前半句，這兩處要自己想：<b>由誰來做</b>（第 2 格）、<b>如果發生，我們可以＿＿</b>（第 3 格）。</div>
     <p style="font-weight:800">提案單三格的句型：</p>${PROP_FIELDS.map(f => `<div class="peerbox"><b>${f.t}</b><br>${esc(f.ph)}</div>`).join('')}
     <h3 class="cl-h">🎮 我們在遊戲裡的紀錄（可以抄進提案單）</h3><div id="myRec" class="peerbox"></div>`,
   compare: () => { const d = GM?.draft || {};
     return `<div class="paper">📝 拿出紙本提案單，和下面的參考草稿比一比，<b>在提案單上圈出一處</b>可以補上證據、寫清楚做法或補充困難的地方。</div>
     ${PROP_FIELDS.map(f => `<div class="peerbox"><b>${f.t}</b><br>${nl(d[f.k] || '（老師公布參考草稿後才看得到）')}</div>`).join('')}`; },
+  show: () => { const sh = st().show || {};
+    if (!sh.g) return waitBox('🎤 救援計畫發表會！<br>平板蓋起來，拿出你們的計畫書準備發表。');
+    if (+sh.g === myG()) return waitBox('🎤 輪到你們了！<br>拿著計畫書站起來，30 秒說：<br>「我們發現＿＿，所以我們要＿＿！」');
+    return waitBox(`🎤 第 ${sh.g} 組發表中<br>仔細聽，等一下幫他們拍拍手 👏`); },
   decorate: () => waitBox('🎨 在紙本提案單上畫插圖、寫一句標語！<br>平板先蓋起來放桌角。'),
   peer: () => { const pg = partnerGroup(myG(), allGroups());
     return `<div class="paper">🤝 ${pg ? `和 <b class="hl">第 ${pg} 組</b>` : '和老師安排的組別'}交換紙本提案單，用<b>便利貼</b>寫下：</div>
     <div class="peerbox"><b>① 一個問題</b><br>${PEER_Q.slice(0, 2).map(esc).join('<br>')}</div><div class="peerbox"><b>② 一個建議</b><br>我覺得提案可以這樣改善⋯</div>
     <p class="small" style="text-align:center">寫好貼在對方的提案單上。平板先蓋起來放桌角。</p>`; },
-  revise: () => `<div class="paper">✏️ 看看別組貼的便利貼，選一張來修改紙本提案單（用另一種顏色的筆）。</div>
+  revise: () => `<div class="paper">✏️ 看看別組貼的便利貼，選一張來修改紙本提案單（用另一種顏色的筆）。<br>🎨 改好後：一人畫插圖、一人寫一句標語，等一下要上台發表！</div>
     <div class="s-q">我們把＿＿＿改成＿＿＿，因為＿＿＿。</div><p class="small" style="text-align:center">寫在提案單旁邊。平板先蓋起來放桌角。</p>`,
   exit: s => { const r = M[s.id] || {}; return `<div class="s-q">下次吃營養午餐時，我可以＿＿。這樣能減少廚餘，因為＿＿。</div>
     <div class="field"><label for="can">下次吃營養午餐時，我可以⋯</label><input id="can" type="text" maxlength="40" value="${esc(r.can || '')}" placeholder="例如：先盛半碗，不夠再添"></div>
