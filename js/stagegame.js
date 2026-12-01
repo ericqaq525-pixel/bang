@@ -1,3 +1,4 @@
+import { photoTag } from './common.js';
 // 🙋 台上挑戰：學生在大螢幕（觸控或滑鼠）把卡片拖進格子
 // 用 pointer 事件，觸控白板、觸控螢幕、滑鼠都能拖。
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -5,7 +6,7 @@ const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 export function openStage(el, cfg, { groups = () => [], onBonus = () => {}, onClose = () => {}, photos = {}, credit = '' } = {}) {
-  const ph = t => { const p = cfg.photos && photos[t]; return p ? `<span class="sg-ph"><img src="${p.src}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('b'),{textContent:'${p.ic}'}))"></span>` : ''; };
+  const ph = t => photoTag(cfg.photos && photos[t], 'sg-ph');
   const cards = cfg.type === 'order' ? cfg.items.map((t, i) => ({ t, a: i })) : cfg.items.map(([t, a]) => ({ t, a }));
   const draw = () => {
     const targets = cfg.type === 'order'
