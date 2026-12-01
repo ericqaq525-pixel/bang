@@ -15,13 +15,27 @@
     <div id="jForm">
       <div class="field"><label for="jRoom">課堂代碼</label><input id="jRoom" type="text" autocomplete="off" autocapitalize="characters" maxlength="5" placeholder="例如 7KQ2P"></div>
       <div class="field"><label for="jName">你的名字</label><input id="jName" type="text" autocomplete="off" maxlength="12" placeholder="例如 王小明"></div>
-      <div class="field"><label for="jGroup">組別（和夥伴選同一組）</label><select id="jGroup"></select></div>
       <p class="small" id="jErr" style="color:var(--red);min-height:1.4em"></p>
       <button class="btn" id="jNext" style="width:100%">下一步 ▶︎</button>
     </div>
+    <div id="jTeam" class="hidden">
+      <p class="s-q" id="jHi"></p>
+      <button class="btn jbig" id="jLead">👑 我是組長，建立小組</button>
+      <div class="jor">或</div>
+      <div class="field"><label for="jCode">輸入組長給你的「小組代碼」</label><input id="jCode" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="3 個數字，例如 482"></div>
+      <button class="btn" id="jJoin" style="width:100%">🔑 加入小組</button>
+      <p class="small" id="jErr2" style="color:var(--red);min-height:1.4em"></p>
+      <button class="btn alt sm" id="jBack0">◀︎ 改名字</button>
+    </div>
+    <div id="jPick" class="hidden">
+      <p class="s-q">👑 選你們小組的組號</p>
+      <p class="small">灰色的組號已經有人建立了。</p>
+      <div class="jgrid" id="jGrid"></div>
+      <button class="btn alt sm" id="jBack1" style="margin-top:10px">◀︎ 返回</button>
+    </div>
     <div id="jConf" class="hidden">
       <p class="s-q" id="jConfText"></p>
-      <div style="display:flex;gap:10px"><button class="btn alt" id="jBack" style="flex:1">◀︎ 修改</button><button class="btn" id="jGo" style="flex:2">確定加入 ✔︎</button></div>
+      <div style="display:flex;gap:10px"><button class="btn alt" id="jBack" style="flex:1">◀︎ 返回</button><button class="btn" id="jGo" style="flex:2">確定加入 ✔︎</button></div>
     </div>
   </div>
 </div>
@@ -29,6 +43,7 @@
   <div class="s-top"><span id="who"></span><span id="mis" class="mis"></span><span class="sp"></span><span id="sc" class="sc"></span><span id="tm" class="tm hidden"></span><button class="btn sm hidden" id="backGame">回到遊戲</button><span id="pg" class="small" style="color:#e9d8b8"></span></div>
   <div class="s-main"><div class="s-card box" id="card"></div></div>
 </div>
+<div id="sBuzz" class="s-buzz hidden" aria-live="assertive"></div>
 <iframe id="game" class="gameframe hidden" title="密室逃脫遊戲" allow="autoplay"></iframe>
 <script type="module" src="js/student.js"></script>
 </body>

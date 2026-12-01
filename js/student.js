@@ -3,7 +3,7 @@ import { $, $$, esc, nl, QS, vals, ents, myId, debounce, sprite, kidFor, hashStr
 import { studentView, tally } from './trashgame.js';
 import { studentView as newsView, CLIP } from './newsclip.js';
 import { scoreOf, groupScores, monsterSVG } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA, ROLE_INFO, GAME_STEPS, GAME_RULES } from './content.js';
 
 const db = await connectDB();
 const sid = myId(db.mode === 'local');
@@ -13,25 +13,56 @@ const P = () => `rooms/${code}`;
 const now = () => Date.now() + off;
 db.on('.info/serverTimeOffset', v => off = v || 0);
 
-// ---------- 加入 ----------
-$('#jGroup').innerHTML = '<option value="">請選擇</option>' + Array.from({ length: 15 }, (_, i) => `<option value="${i + 1}">第 ${i + 1} 組</option>`).join('');
+// ---------- 加入：組長建立小組 → 組員輸入小組代碼 ----------
+const MAXG = 15, MAXN = 3, ROLES = ['A', 'B', 'C'];
 $('#jRoom').value = code;
-try { const j = JSON.parse(localStorage.getItem('fwdeck-me') || 'null'); if (j) { $('#jName').value = j.name || ''; $('#jGroup').value = j.group || ''; } } catch (e) {}
+try { const j = JSON.parse(localStorage.getItem('fwdeck-me') || 'null'); if (j) $('#jName').value = j.name || ''; } catch (e) {}
+const err = t => { $('#jErr').textContent = t; }, err2 = t => { $('#jErr2').textContent = t; };
+const jShow = id => { ['jForm', 'jTeam', 'jPick', 'jConf'].forEach(x => $('#' + x).classList.toggle('hidden', x !== id)); document.activeElement?.blur(); scrollTo(0, 0); };
+let pending = null;
 $('#jNext').onclick = async () => {
-  const r = $('#jRoom').value.trim().toUpperCase(), n = $('#jName').value.trim(), g = $('#jGroup').value;
-  if (!r) return err('請輸入課堂代碼'); if (!n) return err('請輸入你的名字'); if (!g) return err('請選擇組別');
+  const r = $('#jRoom').value.trim().toUpperCase(), n = $('#jName').value.trim();
+  if (!r) return err('請輸入課堂代碼'); if (!n) return err('請輸入你的名字');
   $('#jNext').disabled = true; const meta = await db.get(`rooms/${r}/meta`); $('#jNext').disabled = false;
   if (!meta) return err('找不到這個課堂代碼，請再確認一次');
-  code = r; me = { name: n, group: +g };
-  document.activeElement?.blur(); scrollTo(0, 0);
-  $('#jConfText').innerHTML = `確認一下 👀<br>姓名：<span class="hl">${esc(n)}</span><br>組別：<span class="hl">第 ${g} 組</span><br>課堂：${r}`;
-  $('#jForm').classList.add('hidden'); $('#jConf').classList.remove('hidden');
+  code = r; me = { name: n }; err('');
+  $('#jHi').innerHTML = `嗨，<span class="hl">${esc(n)}</span>！<br>一組 2～3 人，先由<b>組長</b>建立小組。`;
+  jShow('jTeam');
 };
-const err = t => { $('#jErr').textContent = t; };
-$('#jBack').onclick = () => { $('#jConf').classList.add('hidden'); $('#jForm').classList.remove('hidden'); };
+$('#jBack0').onclick = () => jShow('jForm');
+$('#jBack1').onclick = () => jShow('jTeam');
+$('#jLead').onclick = async () => {
+  const teams = await db.get(`${P()}/teams`) || {}, taken = new Set(Object.values(teams).map(t => +t.g));
+  $('#jGrid').innerHTML = Array.from({ length: MAXG }, (_, i) => i + 1).map(g => `<button class="btn ${taken.has(g) ? 'alt' : ''}" data-g="${g}" ${taken.has(g) ? 'disabled' : ''}>第 ${g} 組</button>`).join('');
+  $$('#jGrid [data-g]').forEach(b => b.onclick = async () => {
+    const g = +b.dataset.g, now = await db.get(`${P()}/teams`) || {};
+    if (Object.values(now).some(t => +t.g === g)) { b.disabled = true; b.classList.add('alt'); return; }
+    let tc; do { tc = String(100 + Math.floor(Math.random() * 900)); } while (now[tc]);
+    pending = { tc, g, role: 'A', leader: true, newTeam: true };
+    $('#jConfText').innerHTML = `👑 你是 <span class="hl">第 ${g} 組</span> 的組長（A 同學）<br>按「確定」後會出現<b>小組代碼</b>，<br>唸給組員聽，讓他們輸入。`;
+    jShow('jConf');
+  });
+  jShow('jPick');
+};
+$('#jJoin').onclick = async () => {
+  const tc = $('#jCode').value.trim(); if (!/^\d{3}$/.test(tc)) return err2('小組代碼是 3 個數字');
+  $('#jJoin').disabled = true; const [t, studs] = await Promise.all([db.get(`${P()}/teams/${tc}`), db.get(`${P()}/students`)]); $('#jJoin').disabled = false;
+  if (!t) return err2('找不到這個小組代碼，請組長再唸一次');
+  const mem = Object.entries(studs || {}).filter(([id, x]) => +x.group === +t.g && id !== sid);
+  if (mem.length >= MAXN) return err2(`第 ${t.g} 組已經有 ${MAXN} 個人了，請問老師要加入哪一組`);
+  const used = new Set(mem.map(([, x]) => x.role)), role = ROLES.find(r => !used.has(r)) || 'C';
+  const lead = mem.find(([, x]) => x.leader);
+  pending = { tc, g: +t.g, role, leader: false };
+  $('#jConfText').innerHTML = `確認一下 👀<br>加入 <span class="hl">第 ${t.g} 組</span>${lead ? `（組長：${esc(lead[1].name)}）` : ''}<br>你是 <span class="hl">${role} 同學</span>`;
+  jShow('jConf'); err2('');
+};
+$('#jBack').onclick = () => jShow('jTeam');
 $('#jGo').onclick = async () => {
-  await db.update(`${P()}/students/${sid}`, { name: me.name, group: me.group, joined: Date.now() });
-  try { localStorage.setItem('fwdeck-me', JSON.stringify(me)); (db.mode === 'local' ? sessionStorage : localStorage).setItem('fwdeck-room', code); } catch (e) {}
+  const p = pending; if (!p) return;
+  if (p.newTeam) await db.set(`${P()}/teams/${p.tc}`, { g: p.g, by: sid, at: Date.now() });
+  me = { name: me.name, group: p.g, role: p.role, team: p.tc, leader: p.leader };
+  await db.update(`${P()}/students/${sid}`, { ...me, joined: Date.now() });
+  try { localStorage.setItem('fwdeck-me', JSON.stringify({ name: me.name })); (db.mode === 'local' ? sessionStorage : localStorage).setItem('fwdeck-room', code); } catch (e) {}
   sfx('confirm'); enter();
 };
 // 重新整理時自動回到課堂
@@ -39,15 +70,15 @@ $('#jGo').onclick = async () => {
   let saved = null; try { saved = (db.mode === 'local' ? sessionStorage : localStorage).getItem('fwdeck-room'); } catch (e) {}
   const c = code || saved; if (!c) return;
   const s = await db.get(`rooms/${c}/students/${sid}`);
-  if (s && s.name) { code = c; me = { name: s.name, group: s.group }; enter(); }
+  if (s && s.name) { code = c; me = { name: s.name, group: s.group, role: s.role, team: s.team, leader: s.leader }; enter(); }
 })();
 
 function enter() {
   $('#join').classList.add('hidden'); $('#app').classList.remove('hidden');
-  db.on(P() + '/state', v => { ROOM.state = v || {}; changed(); });
+  db.on(P() + '/state', v => { ROOM.state = v || {}; changed(); drawBuzzS(); });
   db.on(P() + '/meta', v => { ROOM.meta = v || {}; changed(); });
   db.presence(`${P()}/online/${sid}`);
-  db.on(P() + '/students', v => { ROOM.students = v || {}; const m = (v || {})[sid]; if (m) me = { name: m.name, group: m.group }; else if (me) return kicked(); changed(); });
+  db.on(P() + '/students', v => { ROOM.students = v || {}; const m = (v || {})[sid]; if (m) me = { name: m.name, group: m.group, role: m.role, team: m.team, leader: m.leader }; else if (me) return kicked(); changed(); });
   db.on(P() + '/group', v => { ROOM.group = v || {}; changed(); });
   db.on(`${P()}/game/${sid}`, v => { GM = v; drawScore(); });
   db.on(`${P()}/resp`, v => { RESP = v || {}; drawScore(); });
@@ -71,6 +102,7 @@ const myG = () => +me?.group || 0;
 const group = g => (ROOM.group || {})[g] || {};
 const allGroups = () => vals(ROOM.students).map(s => +s.group).filter(Boolean);
 const mates = () => ents(ROOM.students).filter(([id, s]) => +s.group === myG() && id !== sid).map(([, s]) => s.name);
+const teamList = () => ents(ROOM.students).filter(([, s]) => +s.group === myG()).map(([id, s]) => ({ id, ...s })).sort((a, b) => (a.role || 'Z').localeCompare(b.role || 'Z'));
 const save = (id, v) => { M[id] = v; return db.set(`${P()}/resp/${id}/${sid}`, v); };
 const savedNote = () => { const n = $('#savedNote'); if (n) { n.textContent = '✔︎ 已儲存'; clearTimeout(n._t); n._t = setTimeout(() => n.textContent = '', 1500); } };
 
@@ -92,19 +124,18 @@ async function changed() {
   if (!me) return;
   drawScore();
   const s = slide(), r = st().reveal || {}, tf = st().tf || {};
-  $('#who').textContent = `${me.name}｜第 ${me.group} 組`;
+  $('#who').textContent = `${me.name}｜第 ${me.group} 組${me.role ? `・${me.role} 同學` : ''}${me.team ? `・代碼 ${me.team}` : ''}`;
   $('#pg').textContent = `${(st().slide || 0) + 1}/${SLIDES.length}`;
   $('#mis').textContent = s.mission ? `🍙 ${MISSIONS[s.mission]}` : '';
-  const k = [s.id, r[s.id] ? 1 : 0, s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'video' ? `${st().clip?.cp}-${st().clip?.phase}` : '', s.kind === 'show' ? st().show?.g : '', myG()].join('|');
+  const k = [s.id, r[s.id] ? 1 : 0, s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'video' ? `${st().clip?.cp}-${st().clip?.phase}` : '', s.kind === 'show' ? st().show?.g : '', myG(), preTeam(s) ? teamList().length : ''].join('|');
   postToGame();
   if (k === key) { live[s.kind]?.(s); return; }
   key = k;
   if (s.kind === 'trash') { const t = st().tg || {}; if (t.i >= 0 && !(('tg' + t.i) in M)) M['tg' + t.i] = await db.get(`${P()}/resp/tg/${t.i}/${sid}`); }
-  if (s.kind === 'video' && !('roles' in M)) M.roles = await db.get(`${P()}/resp/roles/${sid}`);
   if (s.kind === 'video') for (let k = 0; k < CLIP.cps.length; k++) if (!(('clip' + k) in M)) M['clip' + k] = await db.get(`${P()}/resp/clip/${k}/${sid}`);
   if (curId !== s.id) { curId = s.id; if (!(s.id in M)) M[s.id] = await db.get(`${P()}/resp/${s.id}/${sid}`); if (s.kind === 'tf' && !('tf' in M)) M.tf = await db.get(`${P()}/resp/tf`); hideGame(); }
   const card = $('#card');
-  card.innerHTML = `${s.act ? `<span class="tag">${esc(s.act)}${s.e ? '｜' + esc(s.e) : ''}</span>` : ''}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="small">${esc(s.sub)}</p>` : ''}<div id="body">${(V[s.kind] || V.statement)(s)}</div><p id="savedNote" class="saved" aria-live="polite"></p>`;
+  card.innerHTML = `${s.act ? `<span class="tag">${esc(s.act)}${s.e ? '｜' + esc(s.e) : ''}</span>` : ''}<h2>${esc(s.title)}</h2>${s.sub ? `<p class="small">${esc(s.sub)}</p>` : ''}<div id="body">${(V[s.kind] || V.statement)(s)}${preTeam(s) ? teamBox() : ''}</div><p id="savedNote" class="saved" aria-live="polite"></p>`;
   bind[s.kind]?.(s); live[s.kind]?.(s);
   watchCloud(s);
   scrollTo(0, 0);
@@ -114,6 +145,12 @@ const waitBox = (t = '請看前面的大螢幕 👀') => `<div class="wait">${sp
 const ta = (id, ph, v = '', rows = 3) => `<textarea id="${id}" rows="${rows}" placeholder="${esc(ph)}">${esc(v || '')}</textarea>`;
 
 // ---------- 每一頁的畫面 ----------
+const preTeam = s => s.kind !== 'join' && SLIDES.indexOf(s) < SLIDES.findIndex(x => x.id === 'roles');
+const teamBox = () => { const tl = teamList();
+    return `<div class="wait">${me.leader && me.team ? `<p class="s-q" style="text-align:center">👑 把小組代碼唸給組員聽</p><div class="tcode">${esc(me.team)}</div>` : ''}
+      <p class="s-q" style="text-align:center">第 ${me.group} 組（${tl.length} 人）</p>
+      <div class="tmem">${tl.map(x => `<span class="${x.id === sid ? 'me' : ''}"><b>${x.role || '?'}</b>${esc(x.name)}${x.leader ? ' 👑' : ''}</span>`).join('')}</div>
+      ${tl.length < 2 ? '<p class="small" style="text-align:center">等組員輸入代碼加入……</p>' : '<p class="small" style="text-align:center">人到齊了！請看大螢幕 👀</p>'}</div>`; };
 const V = {
   story: s => { const on = !!(st().reveal || {})[s.id], mine = M[s.id];
     if (!s.q) return `<div class="sts"><img class="sts-face" src="story/${s.lines[s.lines.length - 1].f}.png" alt="剩結食"><div class="sts-bubble">${s.lines.map(l => esc(l.t)).join('<br>')}</div><div class="sts-mission"><small>📜 新任務</small>${esc(MISSIONS[s.m])}</div></div>`;
@@ -123,8 +160,12 @@ const V = {
       <div class="s-q">${esc(s.q)}</div><div class="sts-opts">${s.opts.map((o, j) => `<button class="opt ${mine === j ? 'on' : ''}" data-j="${j}">${esc(o)}</button>`).join('')}</div>
       <p class="small" style="text-align:center">老師揭曉前都可以改，答案會出現在大螢幕上</p></div>`; },
   cover: () => waitBox('準備好了嗎？老師要開始囉！'),
+  gameguide: () => { const n = teamList().length, own = { A: '你有兩條線索，其中一條藏著<b>密碼數字</b>。', B: '你手上有<b>密碼數字的另一半</b>，一定要唸給 A 聽！', C: '你拿的是「另一個原因」，選方法時大家需要你！' }[me.role] || '';
+    return `<div class="rolecard"><div class="rc-l">${me.role || 'A'}</div><div><b>你是 ${me.role || 'A'} 同學</b><p>${n >= 3 ? own : (me.role === 'B' ? '你有一半的線索，其中一條藏著<b>密碼數字</b>。' : own)}</p></div></div>
+      <ol class="gg-s">${GAME_STEPS.map(([i, t, d]) => `<li><b>${i} ${t}</b>：${d}</li>`).join('')}</ol>
+      <p class="small" style="text-align:center">老師說開始，才會出現「開始密室逃脫」按鈕 👀</p>`; },
   agenda: () => `<div class="s-q">🎯 今天下課前，我能夠……</div><ol class="agd-s">${GOALS.map(g => `<li>${esc(g)}</li>`).join('')}</ol>`,
-  join: () => waitBox(`你已經加入了！夥伴：${mates().map(esc).join('、') || '還沒有人選你的組'}`),
+  join: () => teamBox(),
   statement: s => `<div class="s-q">${esc(s.q || '')}</div>${s.note ? `<p>${esc(s.note)}</p>` : ''}`,
   end: () => `<div class="wait">${['player', 'boy', 'girl'].map((k, i) => sprite(k, 80, 1, i)).join('')}<p class="s-q" style="text-align:center">恭喜你今天成功完成任務！<br>以後也要繼續減少生活中的剩食唷！</p></div>`,
   trash: () => { const t = st().tg || { phase: 'idle', i: -1 }; return studentView(t, menu(), M['tg' + t.i]); },
@@ -135,11 +176,13 @@ const V = {
   think: s => `<div class="s-q">${esc(s.q)}</div>${kwUI(s, '寫下 1～3 個關鍵字（例如：堆肥、焚化爐）')}${(st().reveal || {})[s.id] ? '<h3 class="cl-h">☁️ 大家的想法</h3>' + cloudBox([], 'sm') : ''}`,
   pairs: () => `<div class="s-q">你是 <span class="hl">第 ${myG()} 組</span><br>夥伴：<span id="mates">${mates().map(esc).join('、') || '還沒有人'}</span></div>
     <div class="field"><label for="chg">選錯組了？在這裡改</label><select id="chg">${Array.from({ length: 15 }, (_, i) => `<option value="${i + 1}" ${i + 1 === myG() ? 'selected' : ''}>第 ${i + 1} 組</option>`).join('')}</select></div>`,
-  roles: s => `<p>兩人一組，一人選一個任務：</p>${[[1, 'A 同學', '這些廚餘經過了哪些地方？'], [2, 'B 同學', '是誰或什麼機器在處理這些廚餘？']].map(([k, p, q]) => `<button class="opt ${M[s.id] === k ? 'on' : ''}" data-k="${k}"><b>${p}</b>｜${q}</button>`).join('')}`,
+  roles: s => { const info = ROLE_INFO[me.role] || ROLE_INFO.A, tl = teamList();
+    return `<div class="rolecard"><div class="rc-l">${me.role || 'A'}</div><div><b>你是 ${me.role || 'A'} 同學・${info.name}</b><p>看影片時，把「${esc(info.q)}」記在紙本偵探筆記上。</p></div></div>
+      <p class="small">你們這組的分工：</p><div class="tmem">${tl.map(x => `<span class="${x.id === sid ? 'me' : ''}"><b>${x.role || '?'}</b>${esc(x.name)}・${(ROLE_INFO[x.role] || {}).name || ''}</span>`).join('')}</div>`; },
   video: s => { const c = st().clip || { cp: -1, phase: 'intro' }; const all = CLIP.cps.map((_, k) => M['clip' + k]);
     if (c.phase === 'ask' || c.phase === 'reveal') return newsView(c, M['clip' + c.cp], all);
     if (c.phase === 'done') return newsView(c, M['clip' + (CLIP.cps.length - 1)], all);
-    const role = M.roles ?? null; return `<div class="s-q">${role === 2 ? 'B 同學：是誰或什麼機器在處理這些廚餘？' : role === 1 ? 'A 同學：這些廚餘經過了哪些地方？' : '（還沒選任務也沒關係，看到什麼都記下來）'}</div>
+    const ri = ROLE_INFO[me.role]; return `<div class="s-q">${ri ? `${me.role} 同學（${ri.name}）：${esc(ri.q)}` : '看到什麼都記下來'}</div>
     <div style="display:flex;gap:8px"><input id="note" type="text" maxlength="20" placeholder="一次記一個，例如：清運車"><button class="btn" id="addNote">記下</button></div>
     <div class="chips" id="notes" style="margin-top:10px"></div>
     <p class="small" style="margin-top:12px">📺 影片看完後，這裡會出現問題，答對可以得到情報徽章！</p>${newsView({ phase: 'intro', cp: -1, done: c.done }, null, all).match(/<div class="nvs-badges">[\s\S]*?<\/div>/)?.[0] || ''}`; },
@@ -210,7 +253,6 @@ const bind = {
   },
   think: s => kwBind(s),
   pairs: () => { $('#chg').onchange = e => db.update(`${P()}/students/${sid}`, { group: +e.target.value }); },
-  roles: s => $$('.opt').forEach(b => b.onclick = () => { save(s.id, +b.dataset.k); M.roles = +b.dataset.k; $$('.opt').forEach(x => x.classList.toggle('on', x === b)); sfx('select', .3); savedNote(); }),
   video: s => {
     const c = st().clip || {}; if (c.phase === 'ask' || c.phase === 'reveal') return bind._clip(); if (c.phase === 'done') return;
     const add = () => { const i = $('#note'), t = i.value.trim(); if (!t) return; const v = { ...(M[s.id] || {}) }; v['n' + Date.now()] = t; save(s.id, v); i.value = ''; drawNotes(s); sfx('clue', .3); };
@@ -261,6 +303,7 @@ function drawNotes(s) {
 const setIfIdle = (sel, v) => { const e = $(sel); if (e && !e._dirty && document.activeElement !== e && e.value !== (v || '')) e.value = v || ''; };
 const live = {
   join: s => { const b = $('#body'); if (b) b.innerHTML = V.join(s); },
+  roles: s => { const b = $('#body'); if (b) b.innerHTML = V.roles(s); },
   pairs: () => { const m = $('#mates'); if (m) m.textContent = mates().join('、') || '還沒有人'; },
   proposal: () => { const p = group(myG()).proposal || {}; for (const f of PROP_FIELDS) setIfIdle('#p_' + f.k, p[f.k]); },
   revise: () => { const p = group(myG()).proposal || {}, r = group(myG()).revise || {}; for (const f of PROP_FIELDS) setIfIdle('#p_' + f.k, p[f.k]); setIfIdle('#rFrom', r.from); setIfIdle('#rTo', r.to); setIfIdle('#rWhy', r.why); },
@@ -275,15 +318,35 @@ const live = {
   game: () => gameStat(),
 };
 
+
+// ---------- ⚡ 搶答（蓋在所有畫面上面，連遊戲也蓋住）----------
+let bzN = null, bzPress = {}, bzOff = null;
+function drawBuzzS() {
+  const el = $('#sBuzz'), b = st().buzz || {};
+  if (!b.open || !b.n) { el.classList.add('hidden'); el.innerHTML = ''; el._sig = ''; return; }
+  if (bzN !== b.n) { bzN = b.n; bzPress = {}; bzOff?.(); bzOff = db.on(`${P()}/buzz/${b.n}`, v => { bzPress = v || {}; drawBuzzS(); }); }
+  const left = Math.ceil((b.at - now()) / 1000), mine = bzPress[sid], res = b.res || {};
+  const order = Object.entries(bzPress).filter(([, t]) => t >= b.at).sort((a, c) => a[1] - c[1]).map(([id]) => id);
+  const rank = order.indexOf(sid) + 1, okId = Object.keys(res).find(k => res[k] === 'ok'), okS = okId && ROOM.students[okId];
+  let body;
+  if (okS) body = `<div class="msg">🎉 第 ${okS.group} 組・${esc(okS.name)} 答對了！${+okS.group === myG() ? '<br>你們這組 ＋3 分！' : ''}</div>`;
+  else if (left > 0) body = `<div class="cd">${left}</div><div class="msg">準備……</div>`;
+  else if (mine != null && mine >= b.at) body = `<div class="msg">${rank === 1 ? '⚡ 你是第 1 個！<br>站起來回答！' : `你是第 ${rank} 個搶到的`}${res[sid] === 'no' ? '<br>這次沒答對，下次再加油！' : ''}</div>`;
+  else body = `<button class="big" id="bzGo">搶！</button>`;
+  const h = `${b.q ? `<div class="q">❓ ${esc(b.q)}</div>` : '<div class="q">🎤 聽老師出題！</div>'}${body}`;
+  if (el._sig === h) return; el._sig = h; el.innerHTML = h; el.classList.remove('hidden');
+  const g = $('#bzGo'); if (g) g.onpointerdown = e => { e.preventDefault(); const t = now(); if (t < b.at) return; bzPress[sid] = t; db.set(`${P()}/buzz/${b.n}/${sid}`, t); drawBuzzS(); };
+}
+setInterval(() => { const b = st().buzz || {}; if (b.open && b.at > now() - 1200) drawBuzzS(); }, 200);
+
 // ---------- 遊戲（嵌入） ----------
 const frame = $('#game');
 let gameOpen = false, gameLoaded = false;
 async function openGame() {
-  if (!('roles' in M)) M.roles = await db.get(`${P()}/resp/roles/${sid}`);
   if (!gameLoaded) {
     const u = new URL('game.html', location.href); u.search = '';
     u.searchParams.set('embed', '1'); u.searchParams.set('name', me.name); u.searchParams.set('group', me.group); u.searchParams.set('min', ROOM.meta.gameMin || 12);
-    const role = { 1: 'A', 2: 'B' }[M.roles]; if (role) u.searchParams.set('role', role); u.searchParams.set('room', code);
+    const n = teamList().length; if (me.role && n >= 2) { u.searchParams.set('role', me.role); u.searchParams.set('n', n); } u.searchParams.set('room', code);
     frame.src = u.href; gameLoaded = true;
   }
   frame.classList.remove('hidden'); gameOpen = true; updGameBtn(); postToGame();

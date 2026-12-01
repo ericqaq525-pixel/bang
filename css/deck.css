@@ -536,3 +536,65 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .agd-ic{font-size:30px}.agd-t{flex:1}.agd-step em{font-style:normal;font-size:18px;background:#e7f1fb;border:2px solid #111;padding:1px 8px;white-space:nowrap}
 .agd-s{font-size:20px;font-weight:700;line-height:1.5}
 .agd{align-items:start}
+
+/* 小組加入 */
+.jbig{width:100%;font-size:22px;padding:14px}
+.jor{text-align:center;font-weight:800;margin:10px 0;color:#888}
+.jgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.jgrid .btn[disabled]{opacity:.35}
+.tcode{font-size:72px;font-weight:900;letter-spacing:.2em;text-align:center;background:#fff;border:5px solid #111;padding:4px 20px;box-shadow:6px 6px 0 rgba(0,0,0,.3)}
+.tmem{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.tmem span{background:#fff;border:3px solid #111;padding:4px 10px;font-weight:800;font-size:18px}
+.tmem span.me{background:#ffd43b}.tmem b{display:inline-block;background:#111;color:#fff;padding:0 6px;margin-right:6px}
+.rolecard{display:flex;gap:16px;align-items:center;background:#fff4c2;border:4px solid #111;padding:12px 16px;margin-bottom:12px}
+.rc-l{font-size:56px;font-weight:900;width:80px;height:80px;display:grid;place-items:center;background:#111;color:#ffd43b;flex:none}
+.rolecard b{font-size:22px}.rolecard p{margin:4px 0 0;font-size:18px}
+.gb-role{background:#111!important;color:#ffd43b;font-weight:900;font-size:15px!important;padding:0 6px!important;min-width:22px}
+/* 台上挑戰 */
+.sg-box{background:#fff;border:8px solid #111;box-shadow:12px 12px 0 rgba(0,0,0,.3);width:min(1500px,100%);max-height:100%;overflow:auto;padding:18px 26px}
+.sg-sub{font-size:26px;font-weight:800;margin:4px 0 12px}
+.sg-slots{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.sg-slot{min-height:120px;border:5px dashed #888;background:#f4f9ff;position:relative;display:flex;align-items:stretch;padding:6px}
+.sg-slot em{position:absolute;left:6px;top:2px;font-style:normal;font-weight:900;font-size:28px;color:#aaa}
+.sg-buckets{display:grid;gap:12px}
+.sg-bucket{min-height:220px;border:5px dashed #888;background:#f4f9ff;padding:8px;display:flex;flex-direction:column;gap:8px}
+.sg-bucket h3{margin:0;font-size:30px;text-align:center}.sg-bucket h3 small{display:block;font-size:18px;color:#666}
+.sg-drop.hot{background:#fff4c2;border-color:#111}
+.sg-pool{margin-top:14px;min-height:100px;display:flex;flex-wrap:wrap;gap:10px;padding:10px;background:#eee;border:4px solid #111}
+.sg-card{background:#ffd43b;border:4px solid #111;box-shadow:4px 4px 0 rgba(0,0,0,.25);padding:12px 14px;font-size:26px;font-weight:900;cursor:grab;touch-action:none;user-select:none;flex:1 1 auto}
+.sg-slot .sg-card{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:24px}
+.sg-card.sg-lift{opacity:.3}.sg-card.ok{background:#b2f2bb}.sg-card.no{background:#ffc9c9}
+.sg-ghost{position:fixed;z-index:999;pointer-events:none;transform:rotate(-3deg) scale(1.05);opacity:.95}
+.sg-foot{display:flex;gap:12px;align-items:center;margin-top:14px;flex-wrap:wrap}
+.sg-res{font-size:30px;font-weight:900}.sg-res.good{color:#2b8a3e}
+.sg-bonus{margin-top:10px;font-size:22px;font-weight:800;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+/* 搶答 */
+.bz-box{background:#fff;border:8px solid #111;box-shadow:12px 12px 0 rgba(0,0,0,.3);width:min(1300px,100%);max-height:100%;overflow:auto;padding:18px 28px}
+.bz-q{font-size:46px;font-weight:900;margin:10px 0;line-height:1.3}
+.bz-a{font-size:20px;color:#888}
+.bz-cd{font-size:160px;font-weight:900;text-align:center;line-height:1;color:#d6336c}
+.bz-list{display:flex;flex-direction:column;gap:8px;margin:10px 0}
+.bz-row{display:flex;align-items:center;gap:14px;border:4px solid #111;padding:8px 14px;font-size:30px;font-weight:900;background:#fff}
+.bz-row.cur{background:#ffd43b;transform:scale(1.02)}.bz-row.no{opacity:.4;text-decoration:line-through}.bz-row.ok{background:#b2f2bb}
+.bz-row b{font-size:40px;width:56px}.bz-row em{font-style:normal;font-size:20px;color:#666;margin-left:auto}
+.bz-pick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:8px 0}.bz-pick button{text-align:left;font-size:18px}
+.bz-btns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* 學生搶答畫面 */
+.s-buzz{position:fixed;inset:0;z-index:60;background:rgba(20,20,30,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;color:#fff;text-align:center;padding:20px}
+.s-buzz .q{font-size:26px;font-weight:900;max-width:900px}
+.s-buzz .cd{font-size:140px;font-weight:900;color:#ffd43b}
+.s-buzz .big{width:min(60vw,320px);height:min(60vw,320px);border-radius:50%;background:#e03131;border:10px solid #fff;box-shadow:0 12px 0 #8b1a1a;font-size:72px;font-weight:900;color:#fff;cursor:pointer}
+.s-buzz .big:active{transform:translateY(8px);box-shadow:0 4px 0 #8b1a1a}
+.s-buzz .msg{font-size:34px;font-weight:900}
+
+/* 闖關攻略 */
+.gg{display:grid;grid-template-columns:1.55fr 1fr;gap:24px;width:100%;align-items:start}
+.gg-steps{display:flex;flex-direction:column;gap:10px}
+.gg-step{display:flex;align-items:center;gap:14px;background:#fff;border:5px solid #111;box-shadow:6px 6px 0 rgba(0,0,0,.25);padding:10px 16px;opacity:.18;transform:translateX(-14px);transition:all .35s}
+.gg-step.on{opacity:1;transform:none}.gg-step.now{background:#fff4c2;box-shadow:6px 6px 0 #111}
+.gg-step b{width:46px;height:46px;display:grid;place-items:center;background:#ffd43b;border:3px solid #111;font-size:26px;flex:none}
+.gg-ic{font-size:44px}.gg-step h3{margin:0;font-size:30px}.gg-step p{margin:2px 0 0;font-size:22px;font-weight:700;line-height:1.35}
+.gg-step p b,.gg-step p b{color:#d6336c;background:none;border:0;width:auto;height:auto;display:inline;font-size:inherit}
+.gg-rule{background:#fff;border:6px solid #111;box-shadow:8px 8px 0 rgba(0,0,0,.3);padding:16px 20px}
+.gg-rule h3{margin:0 0 8px;font-size:30px}.gg-rule p{font-size:23px;font-weight:800;margin:8px 0;display:flex;gap:10px;align-items:center}.gg-rule p span{font-size:28px}
+.gg-who{background:#e7f1fb;border:3px solid #111;padding:8px 12px;font-size:19px;font-weight:700;line-height:1.5;margin-top:10px}
+.gg-hint{color:#888;font-size:20px!important;justify-content:center}.gg-hint.go{color:#d6336c;font-size:24px!important}
+.gg-s{font-size:18px;line-height:1.5}.gg-s li{margin:6px 0}

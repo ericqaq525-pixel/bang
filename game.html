@@ -685,9 +685,12 @@ const CLUE={
 };
 /* 拼圖式線索：A 同學、B 同學各拿一半（沒有分工時全部看得到） */
 const ROLE=(new URLSearchParams(location.search).get('role')||'').toUpperCase();
-const HALF={A:['v2','v3','r1','r3'],B:['v1','v4','r2','r4']};
+/* 三人組：A 拿兩條、B 和 C 各拿一條；密碼數字一定在 A、B 身上，C 拿的是「另一個原因」，選方法時少不了 */
+const TEAMN=+(new URLSearchParams(location.search).get('n')||2);
+const HALF=TEAMN>=3?{A:['v2','v3','r1','r3'],B:['v1','r2'],C:['v4','r4']}:{A:['v2','v3','r1','r3'],B:['v1','v4','r2','r4']};
 const mine=c=>!HALF[ROLE]||c==='cv'||HALF[ROLE].includes(c);
-const partnerName=ROLE==='A'?'B 同學':'A 同學';
+const ownerOf=c=>(Object.keys(HALF).find(r=>HALF[r].includes(c))||'')+' 同學';
+const partnerName=TEAMN>=3?'夥伴':ROLE==='A'?'B 同學':'A 同學';
 /* 密碼鎖：兩個數字，分別藏在 A、B 同學的線索裡 */
 const CODES=[
  [{q:'青菜剩下大約幾人份？',a:8,clue:'v2'},{q:'有幾個人投票說「青菜最容易被倒掉」？',a:16,clue:'v1'}],
@@ -883,7 +886,7 @@ function pushProgress(){emit('progress',{clues:[...S.obs],unlocked:S.unlocked,re
 
 /* ================= 線索與鎖 ================= */
 async function readClue(id){
-  if(!mine(id)){SFX.bump();await say([{n:'剩結食',look:'mascot',face:'shock',t:`這條線索是 ${partnerName} 負責的！\n他的平板上看得到，快去問問他「${CLUE[id].name}」說了什麼。`}]);return}
+  if(!mine(id)){SFX.bump();await say([{n:'剩結食',look:'mascot',face:'shock',t:`這條線索是 ${ownerOf(id)} 負責的！\n他的平板上看得到，快去問問他「${CLUE[id].name}」說了什麼。`}]);return}
   const c=CLUE[id],first=!S.obs.has(id);S.obs.add(id);if(first){SFX.clue();updateHUD();updateObjective();pushProgress()}
   const npcLook={v3:'girl',v4:'jie',r1:'wang',r3:'boy'}[id];
   await say([{n:c.name,look:npcLook||null,t:c.text+(first?'':'\n（已記在筆記本）')},...(first&&!npcLook?[{n:'',t:`這是${MOCK}。已記進筆記本的「線索」頁。`}]:[])]);
@@ -916,9 +919,9 @@ async function tryLock(i){
 function codeLock(i){
   const C=CODES[i],L=LEVELS[i];
   return new Promise(res=>{
-    const hint=(k)=>{const c=C[k];const who=!mine(c.clue)?`它在 ${partnerName} 的平板上，問問他吧！`:`回去讀讀看你筆記本裡的這條線索。`;return `提示：答案藏在【${CLUE[c.clue].name}】。${who}`};
+    const hint=(k)=>{const c=C[k];const who=!mine(c.clue)?`它在 ${ownerOf(c.clue)} 的平板上，問問他吧！`:`回去讀讀看你筆記本裡的這條線索。`;return `提示：答案藏在【${CLUE[c.clue].name}】。${who}`};
     openModal(`<div class="lvhead"><span class="tag">${i?'第二道鎖':'第一道鎖'}</span><h2>🔒 密碼鎖</h2></div>
-      <p>籠子裡的剩結食夥伴在喊救命！${ROLE?`<b class="hl">兩個數字一個在你的線索、一個在${partnerName}的線索</b>，`:''}讀懂線索才算得出密碼。</p>
+      <p>籠子裡的剩結食夥伴在喊救命！${ROLE?`<b class="hl">兩個數字一個在 A 同學、一個在 B 同學的線索裡</b>，`:''}讀懂線索才算得出密碼。</p>
       ${C.map((c,k)=>`<div class="codeq"><label for="cq${k}"><b>${k+1}.</b> ${c.q}</label><input id="cq${k}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off"><p class="fb hidden" id="cf${k}"></p></div>`).join('')}
       <div class="row"><button class="btn alt" id="cqX">先離開</button><button class="btn" id="cqGo">開鎖 🔓</button></div>`);
     const fin=v=>{closeModal();res(v)};
@@ -970,7 +973,7 @@ function briefing(){
     {html:()=>`<div class="lvhead"><span class="tag">規則</span><h2>沒有標準答案</h2></div>
       <div class="rblock g"><p>各組可以有不同的決定，<b>只要能用線索說明理由</b>。</p></div>
       <div class="rblock p"><p>每個方法都有好處，也可能有副作用。選了之後，會看到「隔天試試看」的結果。</p></div>
-      <p class="small">${ROLE?`你是 ${ROLE} 同學，有一半的線索在${partnerName}的平板上。`:'一人讀線索、一人記錄，第二關交換角色。'}</p>`},
+      <p class="small">${ROLE?(TEAMN>=3?`你是 ${ROLE} 同學，三個人各拿一部分線索，少一個人都不行！`:`你是 ${ROLE} 同學，有一半的線索在${partnerName}的平板上。`):'一人讀線索、一人記錄，第二關交換角色。'}</p>`},
   ],{doneLabel:'開始闖關！',onDone:()=>{closeModal();res()}}));
 }
 function fmt(t){const a=Math.abs(Math.ceil(t)),m=(a/60)|0,s=a%60;return(t<0?'-':'')+m+':'+String(s).padStart(2,'0')}
@@ -1171,7 +1174,7 @@ async function startGame(){
     if(S.escaped||S.timeUp){emit('start',{limit:S.limit});pushProgress();showSummary();return}
   }else if(EMBED){
     S.mode='intro';
-    await say([{n:'剩結食',look:'mascot',face:'shock',t:'我們潛進廚餘場了！五年三班的夥伴被關在兩個籠子裡……'},{n:'剩結食',look:'mascot',face:'proud',t:ROLE?`你負責一半的線索，另一半在${partnerName}的平板上。交換情報、算出密碼，就能打開籠子！`:'讀亮晶晶的線索、算出密碼，就能打開籠子！'}]);
+    await say([{n:'剩結食',look:'mascot',face:'shock',t:'我們潛進廚餘場了！五年三班的夥伴被關在兩個籠子裡……'},{n:'剩結食',look:'mascot',face:'proud',t:ROLE?`你負責${TEAMN>=3?'一部分':'一半'}的線索，其他的在${partnerName}的平板上。交換情報、算出密碼，就能打開籠子！`:'讀亮晶晶的線索、算出密碼，就能打開籠子！'}]);
   }else{
     await cutscene();
     S.mode='intro';

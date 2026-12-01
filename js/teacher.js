@@ -3,7 +3,8 @@ import { $, $$, esc, nl, QS, vals, ents, roomCode, sprite, kidFor, hashStr, sfx,
 import { teacherShell, makeTeacher, tally, foodImg } from './trashgame.js';
 import { teacherShell as newsShell, makeTeacher as makeNews, CLIP } from './newsclip.js';
 import { groupScores, monsterSVG, levelOf } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA, ROLE_INFO, BUZZ_Q, STAGE, GAME_STEPS, GAME_RULES } from './content.js';
+import { openStage } from './stagegame.js';
 
 const db = await connectDB();
 let code = QS.get('room'), R = {}, off = 0, zoomG = null;
@@ -62,15 +63,17 @@ function stepInPage() {
   if (s.kind === 'video') { const ph = (st().clip || {}).phase || 'intro'; if (ph === 'done') return false; if (ph === 'play') return true; const b = vis('#nvPlay') || vis('#nvGo') || vis('#nvNext'); if (b) { b.click(); return true; } return false; }
   if (s.kind === 'tf') { const t = st().tf || { i: 0, show: false }; if (!t.show) { db.update(P() + '/state/tf', { i: t.i || 0, show: true }); db.set(`${P()}/state/tfDone/${t.i || 0}`, true); return true; } if ((t.i || 0) < TF.length - 1) { db.set(P() + '/state/tf', { i: (t.i || 0) + 1, show: false }); return true; } return false; }
   if (s.kind === 'show') return showNext();
+  if (s.kind === 'gameguide') { const n = st().gg ?? 0; if (n < GAME_STEPS.length) { db.set(P() + '/state/gg', n + 1); return true; } return false; }
   return false;
 }
 const next = () => { if (!stepInPage()) go(idx() + 1); };
 $('#nextBtn').onclick = next;
 addEventListener('keydown', e => {
   if (e.target.closest('input,textarea,select')) return;
+  if ((bzOpen || !$('#stageBoard').classList.contains('hidden')) && e.key !== 'Escape') return;  // 搶答、台上挑戰開著時，簡報筆不會翻頁
   if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
   if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); go(idx() - 1); }
-  if (e.key === 'Escape') { zoomG = null; gbOpen = false; sbOpen = false; drawGroups(); drawScore(); render(); }
+  if (e.key === 'Escape') { zoomG = null; gbOpen = false; sbOpen = false; drawGroups(); drawScore(); $('#stageBoard').classList.add('hidden'); if (bzOpen) { bzOpen = false; db.update(P() + '/state/buzz', { open: false }); drawBuzz(); } render(); }
 });
 $('#revealBtn').onclick = () => {
   const s = cur();
@@ -105,6 +108,54 @@ function drawScore() {
   el.classList.remove('hidden');
 }
 $('#scoreBtn').onclick = () => { sbOpen = !sbOpen; if (sbOpen && gbOpen) { gbOpen = false; drawGroups(); } drawScore(); };
+
+// ---------- ⚡ 搶答 ----------
+// state/buzz = { n: 第幾輪, q, a, at: 可以按的時間, open, cur: 目前輪到第幾個, res: { sid: 'ok'|'no' } }；buzz/{n}/{sid} = 按下時間
+let bzOpen = false;
+const addBonus = (g, n, fromEl) => {
+  if (!g) return; db.set(`${P()}/bonus/${g}`, (+((R.bonus || {})[g]) || 0) + n);
+  if (fromEl) { const rc = fromEl.getBoundingClientRect(), f = document.createElement('div'); f.className = 'sb-float'; f.textContent = '+' + n; f.style.left = (rc.left + rc.width / 2) + 'px'; f.style.top = rc.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); }
+};
+function buzzOrder() { const b = st().buzz || {}, pr = (R.buzz || {})[b.n] || {}; return Object.entries(pr).filter(([, t]) => t >= (b.at || 0)).sort((a, c) => a[1] - c[1]).map(([id, t]) => ({ id, t, ...(R.students || {})[id] })); }
+function drawBuzz() {
+  const el = $('#buzzBoard'); if (!bzOpen) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const b = st().buzz || {}, live = b.open && b.n, order = live ? buzzOrder() : [], res = b.res || {};
+  const curRow = order.find(x => !res[x.id]);
+  let body;
+  if (!live) body = `<p class="sg-sub">選一題，或直接口頭出題按「⚡ 開始搶答」。學生平板會跳出大紅色按鈕，倒數 3 秒後才能按。</p>
+    <div class="bz-pick">${BUZZ_Q.map((x, i) => `<button class="btn alt" data-bq="${i}">${esc(x.q)}</button>`).join('')}</div>
+    <div class="bz-btns"><button class="btn red" data-bq="-1">⚡ 口頭出題，開始搶答</button></div>`;
+  else {
+    const left = Math.ceil((b.at - now()) / 1000);
+    body = `${b.q ? `<div class="bz-q">${esc(b.q)}</div><div class="bz-a">（老師看的參考答案：${esc(b.a || '')}）</div>` : '<div class="bz-q">🎤 老師口頭出題</div>'}
+      ${left > 0 ? `<div class="bz-cd" id="bzCd">${left}</div>` : order.length ? `<div class="bz-list">${order.slice(0, 6).map((x, i) => `<div class="bz-row ${res[x.id] || ''} ${curRow && x.id === curRow.id ? 'cur' : ''}"><b>${i + 1}</b>第 ${x.group} 組・${esc(x.name)}<em>${i ? '+' + ((x.t - order[0].t) / 1000).toFixed(2) + ' 秒' : '最快！'}</em></div>`).join('')}</div>` : '<div class="bz-cd" style="font-size:60px">搶！</div>'}
+      <div class="bz-btns">${curRow ? `<button class="btn" id="bzOk">✔ 答對（第 ${curRow.group} 組 ＋3）</button><button class="btn red" id="bzNo">✘ 答錯，換下一位</button>` : ''}<button class="btn alt" id="bzAgain">↻ 換一題</button><button class="btn alt" id="bzEnd">結束搶答</button></div>`;
+  }
+  const sig = JSON.stringify([live, b.n, b.at > now(), order.map(x => x.id), res, curRow?.id]);
+  if (el._sig === sig && !el.classList.contains('hidden')) return; el._sig = sig;
+  el.innerHTML = `<div class="bz-box"><div class="sb-head"><h2>⚡ 搶答</h2><button class="btn" id="bzX">關閉 ✕</button></div>${body}</div>`;
+  el.classList.remove('hidden');
+  $('#bzX').onclick = () => { bzOpen = false; db.update(P() + '/state/buzz', { open: false }); drawBuzz(); };
+  $$('#buzzBoard [data-bq]').forEach(x => x.onclick = () => { const q = BUZZ_Q[+x.dataset.bq] || {}; db.set(P() + '/state/buzz', { n: ((st().buzz || {}).n || 0) + 1, q: q.q || '', a: q.a || '', at: now() + 3000, open: true, res: {} }); });
+  const ok = $('#bzOk'); if (ok) ok.onclick = () => { db.set(`${P()}/state/buzz/res/${curRow.id}`, 'ok'); addBonus(curRow.group, 3, ok); };
+  const no = $('#bzNo'); if (no) no.onclick = () => db.set(`${P()}/state/buzz/res/${curRow.id}`, 'no');
+  const ag = $('#bzAgain'); if (ag) ag.onclick = () => db.update(P() + '/state/buzz', { open: false });
+  const en = $('#bzEnd'); if (en) en.onclick = () => { db.update(P() + '/state/buzz', { open: false }); bzOpen = false; drawBuzz(); };
+}
+$('#buzzBtn').onclick = () => { bzOpen = !bzOpen; if (!bzOpen) db.update(P() + '/state/buzz', { open: false }); $('#buzzBoard')._sig = ''; drawBuzz(); };
+setInterval(() => { if (bzOpen) { const b = st().buzz || {}; if (b.open && b.at > now() - 1200) { $('#buzzBoard')._sig = ''; drawBuzz(); } } }, 250);
+
+// ---------- 🙋 台上挑戰 ----------
+$('#stageBtn').onclick = () => {
+  const el = $('#stageBoard');
+  el.innerHTML = `<div class="sg-box"><div class="sb-head"><h2>🙋 台上挑戰</h2><button class="btn" id="sgX0">關閉 ✕</button></div>
+    <p class="sg-sub">請一位同學上台，在大螢幕上用手指或滑鼠拖卡片。</p>
+    <div class="bz-pick" style="grid-template-columns:1fr">${STAGE.map((x, i) => `<button class="btn alt" data-sg0="${i}" style="font-size:24px"><b>${esc(x.title)}</b>　<small>建議時機：${esc(x.when)}</small></button>`).join('')}</div></div>`;
+  el.classList.remove('hidden');
+  $('#sgX0').onclick = () => el.classList.add('hidden');
+  $$('#stageBoard [data-sg0]').forEach(b => b.onclick = () => openStage(el, STAGE[+b.dataset.sg0], { groups: groupsList, onBonus: addBonus }));
+};
+
 // ---------- 👥 分組管理：看全班分組、拖曳換組、刪除、找出還沒加入的人 ----------
 let gbOpen = false, gbSel = null, gbEdit = false, gbDel = null;
 const normName = t => String(t || '').replace(/^\s*\d+\s*[.、:：\-)]?\s*/, '').replace(/\s+/g, '');
@@ -119,13 +170,14 @@ function drawGroups() {
   const joined = new Set(list.map(x => normName(x.name)));
   const missing = roster.filter(n => !joined.has(normName(n)));
   const outside = roster.length ? list.filter(x => !inRoster.has(normName(x.name))) : [];
-  const gl = groupsList(), maxG = Math.max(0, ...gl), cols = [...(list.some(x => !+x.group) ? [0] : []), ...Array.from({ length: maxG }, (_, i) => i + 1), maxG + 1];
+  const gl = groupsList(), maxG = Math.max(0, ...gl), cols = [...(list.some(x => !+x.group) ? [0] : []), ...gl.filter(g => +g > 0).sort((a, b) => a - b), maxG + 1];
   const offN = list.filter(x => !online[x.id]).length;
   const chip = x => { const k = normName(x.name), warn = cnt[k] > 1 ? '<em class="gb-tag">重複</em>' : (roster.length && !inRoster.has(k) ? '<em class="gb-tag q">名單外</em>' : '');
     return `<div class="gb-chip ${online[x.id] ? 'on' : 'off'} ${gbSel === x.id ? 'sel' : ''}" draggable="true" data-id="${x.id}" title="${online[x.id] ? '在線上' : '離線（平板關掉或睡著）'}">
-      <i class="gb-dot"></i><span class="gb-nm">${esc(x.name)}</span>${warn}
+      <i class="gb-dot"></i><button class="gb-role" data-role="${x.id}" title="點一下換 A／B／C">${x.role || '?'}</button><span class="gb-nm">${esc(x.name)}${x.leader ? ' 👑' : ''}</span>${warn}
       <button class="gb-ren" data-ren="${x.id}" aria-label="改名">✏️</button><button class="gb-del ${gbDel === x.id ? 'ask' : ''}" data-del="${x.id}" aria-label="刪除">${gbDel === x.id ? '確定刪除？' : '✕'}</button></div>`; };
-  const sig = JSON.stringify([list.map(x => [x.id, x.name, x.group, !!online[x.id]]), roster, gbSel, gbEdit, gbDel]);
+  const teams = R.teams || {}, tcOf = g => Object.keys(teams).find(k => +teams[k].g === +g);
+  const sig = JSON.stringify([list.map(x => [x.id, x.name, x.group, x.role, x.leader, !!online[x.id]]), teams, roster, gbSel, gbEdit, gbDel]);
   if (el._sig === sig) { el.classList.remove('hidden'); return; }
   el._sig = sig;
   el.innerHTML = `<div class="sb-box gb-box"><div class="sb-head"><h2>👥 分組管理</h2><div style="display:flex;gap:8px"><button class="btn sm alt" id="gbRoster">📋 全班名單</button><button class="btn" id="gbX">關閉 ✕</button></div></div>
@@ -134,16 +186,21 @@ function drawGroups() {
       <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="gbSave">儲存名單</button><button class="btn sm alt" id="gbCancel">取消</button></div></div>` : ''}
     ${roster.length ? `<div class="gb-miss"><b>⚠️ 還沒加入：</b>${missing.map(n => `<span>${esc(n)}</span>`).join('') || '<span class="ok">全班都到齊了 🎉</span>'}</div>` : `<p class="small">先按「📋 全班名單」貼上名單，就能自動找出誰還沒加入。</p>`}
     ${outside.length ? `<p class="small">「名單外」＝名字跟名單對不上（可能打錯字），點 ✏️ 幫他改名。</p>` : ''}
-    <p class="small">換組：把名字拖到另一組；或先點名字、再點要去的組。✕ 刪除重複或打錯的名字（學生平板會回到加入畫面）。灰點＝離線。</p>
+    <p class="small">換組：把名字拖到另一組；或先點名字、再點要去的組。黑底字母是偵探分工，點一下可以換 A／B／C。✕ 刪除重複或打錯的名字（學生平板會回到加入畫面）。灰點＝離線。</p>
     <div class="gb-grid">${cols.map(g => { const ms = list.filter(x => (+x.group || 0) === g), isNew = g === maxG + 1;
-      return `<div class="gb-col ${isNew ? 'new' : ''} ${g && !isNew && ms.length === 1 ? 'warn' : ''}" data-g="${g}"><h3>${g === 0 ? '未分組' : isNew ? `＋ 第 ${g} 組` : `第 ${g} 組`} <small>${isNew ? '拖到這裡開新組' : ms.length + ' 人' + (g && ms.length === 1 ? '・只有 1 人' : '')}</small></h3>${ms.map(chip).join('')}</div>`; }).join('')}</div></div>`;
+      return `<div class="gb-col ${isNew ? 'new' : ''} ${g && !isNew && ms.length === 1 ? 'warn' : ''}" data-g="${g}"><h3>${g === 0 ? '未分組' : isNew ? `＋ 第 ${g} 組` : `第 ${g} 組`} <small>${isNew ? '拖到這裡開新組' : ms.length + ' 人' + (g && ms.length === 1 ? '・只有 1 人' : '') + (tcOf(g) ? `・代碼 ${tcOf(g)}` : '')}</small></h3>${ms.sort((a, b) => (a.role || 'Z').localeCompare(b.role || 'Z')).map(chip).join('')}</div>`; }).join('')}</div></div>`;
   $('#gbX').onclick = () => { gbOpen = false; gbSel = null; drawGroups(); };
   $('#gbRoster').onclick = () => { gbEdit = !gbEdit; drawGroups(); gbEdit && $('#gbTa')?.focus(); };
   if (gbEdit) {
     $('#gbSave').onclick = () => { const r = splitRoster($('#gbTa').value); try { localStorage.setItem('fwdeck-roster', JSON.stringify(r)); } catch (e) {} gbEdit = false; db.set(P() + '/meta/roster', r); };
     $('#gbCancel').onclick = () => { gbEdit = false; drawGroups(); };
   }
-  const move = (id, g) => { gbSel = null; if (+((R.students || {})[id] || {}).group === +g) return drawGroups(); db.update(`${P()}/students/${id}`, { group: +g }); };
+  // 空掉的小組，把組號和代碼還回去，讓別人可以再建立
+  const cleanTeams = (leaveId) => { const left = new Set(Object.entries(R.students || {}).filter(([id]) => id !== leaveId).map(([, x]) => +x.group)); for (const [k, t] of Object.entries(R.teams || {})) if (!left.has(+t.g)) db.remove(`${P()}/teams/${k}`); };
+  const move = (id, g) => { gbSel = null; const cur = (R.students || {})[id] || {}; if (+cur.group === +g) return drawGroups();
+    const used = new Set(list.filter(x => +x.group === +g && x.id !== id).map(x => x.role)), role = ['A', 'B', 'C'].find(r => !used.has(r)) || 'C';
+    let tc = tcOf(g); if (!tc) { do { tc = String(100 + Math.floor(Math.random() * 900)); } while (teams[tc]); db.set(`${P()}/teams/${tc}`, { g: +g, by: 'teacher', at: Date.now() }); }
+    db.update(`${P()}/students/${id}`, { group: +g, role, team: tc, leader: used.size === 0 }); setTimeout(() => cleanTeams(), 400); };
   $$('#groupBoard .gb-chip').forEach(c => {
     c.ondragstart = e => { e.dataTransfer.setData('text/plain', c.dataset.id); c.classList.add('drag'); };
     c.ondragend = () => c.classList.remove('drag');
@@ -158,8 +215,9 @@ function drawGroups() {
   $$('#groupBoard [data-del]').forEach(b => b.onclick = e => {
     e.stopPropagation(); const id = b.dataset.del;
     if (gbDel !== id) { gbDel = id; drawGroups(); clearTimeout(drawGroups._t); drawGroups._t = setTimeout(() => { gbDel = null; drawGroups(); }, 4000); return; }
-    gbDel = null; gbSel = null; db.remove(`${P()}/students/${id}`); db.remove(`${P()}/online/${id}`);
+    gbDel = null; gbSel = null; cleanTeams(id); db.remove(`${P()}/students/${id}`); db.remove(`${P()}/online/${id}`);
   });
+  $$('#groupBoard [data-role]').forEach(b => b.onclick = e => { e.stopPropagation(); const id = b.dataset.role, r = (R.students || {})[id]?.role || 'A'; db.update(`${P()}/students/${id}`, { role: { A: 'B', B: 'C', C: 'A' }[r] || 'A' }); });
   $$('#groupBoard [data-ren]').forEach(b => b.onclick = e => {
     e.stopPropagation(); const id = b.dataset.ren, old = (R.students || {})[id]?.name || '';
     const n = (prompt('把名字改成：', old) || '').trim(); if (n && n !== old) db.update(`${P()}/students/${id}`, { name: n });
@@ -256,6 +314,7 @@ function render() {
   if (s.kind === 'story') storySync(s);
   if (sbOpen) drawScore();
   if (gbOpen) drawGroups();
+  if (bzOpen) drawBuzz();
 }
 
 const doneCount = id => Object.keys(resp(id)).length;
@@ -271,7 +330,7 @@ const STATUS = {
   share: s => `已記下線索 ${vals(resp('video')).flatMap(x => vals(x)).length} 筆`,
   sort: s => `已送出 ${vals(resp('sort')).filter(a => Array.isArray(a) && a.length === FLOW.length).length}/${students().length}`,
   pairs: s => `已分成 ${ngroups()} 組`,
-  roles: s => { const r = resp('roles'); return `A 同學 ${vals(r).filter(v => v === 1).length}・B 同學 ${vals(r).filter(v => v === 2).length}`; },
+  roles: s => `A 同學 ${roleCount('A')}・B 同學 ${roleCount('B')}・C 同學 ${roleCount('C')}`,
   game: s => { const gm = R.game || {}, l = students(); return `已逃出 ${l.filter(x => gm[x.id]?.escaped).length}/${l.length}・開始玩 ${l.filter(x => gm[x.id]).length}`; },
 };
 // Canva 頁面上只放必要的東西：QR Code、提示箭頭、影片
@@ -289,8 +348,8 @@ const PANEL = {
   reason: s => V.reason(s),
   think: s => cloudBox(cloudData(flatAnswers(resp(s.id)))),
   pairs: s => V.pairs(s),
-  share: s => { const notes = resp('video'), by = { 1: [], 2: [] }; for (const [id, o] of ents(notes)) by[resp('roles')[id] === 2 ? 2 : 1].push(...vals(o));
-    return `<div class="cloud2"><div><h3>A 同學｜經過哪些地方</h3>${cloudBox(cloudData(by[1]))}</div><div><h3>B 同學｜誰或什麼機器在處理</h3>${cloudBox(cloudData(by[2]))}</div></div>`; }, sort: s => V.sort(s), game: s => V.game(s),
+  share: s => { const notes = resp('video'), by = { A: [], B: [], C: [] }; for (const [id, o] of ents(notes)) by[roleOf(id)].push(...vals(o));
+    return `<div class="cloud2">${['A', 'B', 'C'].filter(r => r !== 'C' || by.C.length).map(r => `<div><h3>${r} 同學｜${ROLE_INFO[r].name}</h3>${cloudBox(cloudData(by[r]))}</div>`).join('')}</div>`; }, sort: s => V.sort(s), game: s => V.game(s),
   peer: s => V.peer(s),
   exit: s => cloudBox(cloudData(vals(resp(s.id)).map(v => v && v.can))),
 };
@@ -310,6 +369,11 @@ const V = {
     <div class="sty-q hidden" id="styQ"></div>
     <div class="sty-box" id="styBox"><div class="sty-name">剩結食</div><div class="sty-text" id="styText"></div><div class="sty-next">▼ 點一下對話框跳到下一句</div></div></div>`,
   trash: s => teacherShell(),
+  gameguide: s => { const n = (st().gg ?? 0);
+    return `<div class="gg"><div class="gg-steps">${GAME_STEPS.map(([i, t, d], k) => `<div class="gg-step ${k < n ? 'on' : ''} ${k === n - 1 ? 'now' : ''}"><b>${k + 1}</b><span class="gg-ic">${i}</span><div><h3>${t}</h3><p>${d}</p></div></div>`).join('')}</div>
+      <div class="gg-rule"><h3>🛡️ 特攻隊守則</h3>${GAME_RULES.map(([i, t]) => `<p><span>${i}</span>${t}</p>`).join('')}
+        <div class="gg-who"><b>誰手上有什麼？</b><br>A：一個密碼數字＋一條線索<br>B：另一個密碼數字＋一條線索<br>C（三人組）：B 的那條線索改由 C 拿，是選方法時需要的「另一個原因」</div>
+        ${n < GAME_STEPS.length ? `<p class="gg-hint">按 → 看下一步（${n}/${GAME_STEPS.length}）</p>` : '<p class="gg-hint go">準備好了嗎？按 → 開始密室逃脫！</p>'}</div></div>`; },
   agenda: s => `<div class="agd"><div class="agd-goal"><h3>🎯 今天下課前，我能夠……</h3><ol>${GOALS.map(g => `<li>${esc(g)}</li>`).join('')}</ol></div>
     <div class="agd-flow"><h3>🗺️ 任務路線</h3>${AGENDA.map(([i, t, d], k) => `<div class="agd-step"><b>${k + 1}</b><span class="agd-ic">${i}</span><span class="agd-t">${esc(t)}</span><em>${d}</em></div>`).join('')}</div></div>`,
   cover: s => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;position:relative">
@@ -367,9 +431,8 @@ const V = {
       ${none.length ? `<div class="gcard"><h3>還沒選組</h3>${none.map(x => esc(x.name)).join('、')}</div>` : ''}</div>`;
   },
   roles: s => {
-    const r = resp(s.id), c = [1, 2].map(k => vals(r).filter(v => v === k).length);
-    return `<div style="display:flex;gap:28px;flex:1">${[['A 同學', '這些廚餘經過了哪些地方？', 'player'], ['B 同學', '是誰或什麼機器在處理這些廚餘？', 'worker']].map(([p, q, sp], i) => `
-      <div class="box" style="flex:1;padding:24px;text-align:center">${sprite(sp, 120, 1)}<h2 style="font-size:44px">${p}</h2><p class="t-card" style="font-weight:800">${q}</p><div class="stat" style="color:var(--ink);text-shadow:none">${c[i]} 人</div></div>`).join('')}</div>`;
+    return `<div style="display:flex;gap:28px;flex:1">${['A', 'B', 'C'].map(r => `
+      <div class="box" style="flex:1;padding:24px;text-align:center"><h2 style="font-size:44px">${r} 同學</h2><p style="font-weight:900">${ROLE_INFO[r].name}</p><p class="t-card" style="font-weight:800">${ROLE_INFO[r].q}</p><div class="stat" style="color:var(--ink);text-shadow:none">${roleCount(r)} 人</div></div>`).join('')}</div>`;
   },
   video: s => {
     const url = R.meta.video || '', m = url.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);
@@ -379,7 +442,7 @@ const V = {
   },
   share: s => {
     const notes = resp('video'), byRole = { 1: [], 2: [] };
-    for (const [id, o] of ents(notes)) { const role = resp('roles')[id] || 1; for (const t of vals(o)) byRole[role === 2 ? 2 : 1].push(t); }
+    for (const [id, o] of ents(notes)) { for (const t of vals(o)) byRole[roleOf(id) === 'A' ? 1 : 2].push(t); }
     const tally = arr => { const m = {}; for (const t of arr) { const k = String(t).trim(); if (k) m[k] = (m[k] || 0) + 1; } return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 14); };
     return `${[['A 同學｜經過哪些地方', 1], ['B 同學｜誰或什麼機器在處理', 2]].map(([t, k]) => `<div class="box" style="flex:1;padding:18px 22px;overflow:hidden"><h2 style="font-size:30px;margin-bottom:10px">${t}</h2>
       <div class="wall">${tally(byRole[k]).map(([w, n]) => `<span>${esc(w)}${n > 1 ? `<b>×${n}</b>` : ''}</span>`).join('') || '<span>等待同學分享⋯</span>'}</div>
@@ -510,6 +573,8 @@ function runStory(s) {
   $('#styBox').onclick = () => storyCtl.next();
   storyAsked = false; storyShown = false; show(0);
 }
+const roleOf = id => ((R.students || {})[id] || {}).role || 'A';
+const roleCount = r => students().filter(x => (x.role || 'A') === r).length;
 const SAYS = ['證據講得好清楚，我好感動！', '這個方法明天就可以做到！', '你們有想到困難怎麼解決，超厲害！', '標語好好記，我要貼在餐桶上！', '分工合作的樣子好像真正的特攻隊！', '有用到午餐紀錄的資料，好有說服力！'];
 function showGo(g) { const sh = st().show || {}; db.set(P() + '/state/show', { done: { ...(sh.done || {}), [g]: true }, g: +g, end: now() + 30000 }); }
 function showNext() { const sh = st().show || {}, done = sh.done || {}, left = groupsList().filter(g => !done[g]); if (left.length) { showGo(left[0]); return true; } if (sh.g) { db.update(P() + '/state/show', { g: null }); return true; } return false; }
@@ -535,7 +600,7 @@ function exportCSV() {
     const tg = resp('tg'), rs = resp('reason')[x.id] || {}, g = (R.game || {})[x.id] || {}, ex = resp('exit')[x.id] || {}, sf = resp('self')[x.id] || {};
     const rec = l => { const r = (g.rec || {})[l]; return r ? `${r.choice}｜線索:${(r.clues || []).map(c => CLUE_NAMES[c] || c).join('、')}｜困難:${r.diff || ''}${r.extra ? '｜' + r.extra : ''}` : ''; };
     rows.push([x.group, x.name, ...menu.map((_, i) => ({ 1: '喜歡', 0: '不喜歡' })[(tg[i] || {})[x.id]] ?? ''), menu[rs.dish] || '', [...(rs.reasons || []), rs.other].filter(Boolean).join('、'),
-      ({ 1: 'A 同學', 2: 'B 同學' })[resp('roles')[x.id]] || '', vals(resp('video')[x.id]).join('、'), (resp('sort')[x.id] || []).join('→'), resp('data')[x.id] || '',
+      (x.role || '') + ' 同學', vals(resp('video')[x.id]).join('、'), (resp('sort')[x.id] || []).join('→'), resp('data')[x.id] || '',
       ...CLIP.cps.map((c, i) => { const a = (resp('clip')[i] || {})[x.id]; return c.open ? (a || '') : a === undefined ? '' : a === c.a ? '對' : '錯'; }),
       g.escaped ? '是' : g.timeUp ? '時間到' : '', rec(1), rec(2), ex.can || '', ex.why || '',
       ...TF.map((q, i) => { const a = ((resp('tf')[i]) || {})[x.id]; return a === undefined ? '' : (a === q.a ? '對' : '錯'); }),
