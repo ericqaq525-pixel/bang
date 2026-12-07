@@ -49,3 +49,13 @@ export function monsterSVG(g, total = 0, px = 120) {
   const crown = lv >= 5 ? `<path d="M3.5 1.2 L4.6 0 L6 1 L7.4 0 L8.5 1.2 L8.5 2.4 L3.5 2.4Z" fill="#ffd43b" stroke="#111" stroke-width=".25"/>` : '';
   return `<svg class="mon" viewBox="0 0 12 12" width="${px}" height="${px}" shape-rendering="crispEdges" aria-label="第 ${g} 組的小怪獸">${cells.join('')}${eye(eyeX)}${eye(N - 1 - eyeX - 1 + 1 - 1)}${mouth}${crown}</svg>`;
 }
+
+// ---------- 救援大組：依密室逃脫後選的「時候」（st5）把小組合成 4 大組 ----------
+export const BIG = [{ n: '供餐組', d: '廚房準備多少', ic: '🍳' }, { n: '盛餐組', d: '第一輪打多少', ic: '🥄' }, { n: '用餐組', d: '吃的時候', ic: '🍽️' }, { n: '添飯組', d: '第二輪', ic: '🍚' }];
+// 老師有手動調整就用老師的；否則看組員在 st5 的多數票；都沒選就輪流分
+export function bigOf(R, g) {
+  const ov = ((R.state || {}).big || {})[g]; if (ov != null) return +ov;
+  const v = [0, 0, 0, 0], a5 = (R.resp || {}).st5 || {};
+  for (const [id, s] of Object.entries(R.students || {})) if (+s.group === +g && a5[id] != null) v[a5[id]]++;
+  const mx = Math.max(...v); return mx ? v.indexOf(mx) : (+g - 1) % 4;
+}
