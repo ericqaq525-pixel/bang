@@ -4,7 +4,7 @@ import { esc, vals } from './common.js';
 
 export const BOOM_AT = 4;
 export const foodImg = name => `assets/food/${foodFor(name)}.png`;
-const KEYS = [['苦瓜', 'bittergourd'], ['香菇', 'mushroom'], ['青椒', 'greenpepper'], ['蛋花湯', 'bowl-broth'], ['湯', 'bowl-soup'], ['飯糰', 'rice-ball'], ['飯', 'rice'], ['雞', 'drumstick'], ['腿', 'drumstick'], ['排骨', 'meat-ribs'],
+const KEYS = [['紅娘', 'carrot'], ['時蔬', 'salad'], ['干絲', 'tofu'], ['素肚', 'mushroom'], ['苦瓜', 'bittergourd'], ['香菇', 'mushroom'], ['青椒', 'greenpepper'], ['蛋花湯', 'bowl-broth'], ['湯', 'bowl-soup'], ['飯糰', 'rice-ball'], ['飯', 'rice'], ['雞', 'drumstick'], ['腿', 'drumstick'], ['排骨', 'meat-ribs'],
   ['魚', 'fish'], ['豆腐', 'tofu'], ['紅蘿蔔', 'carrot'], ['蘿蔔', 'carrot'], ['玉米', 'corn'], ['茄子', 'eggplant'], ['椒', 'paprika'], ['菇', 'mushroom'], ['南瓜', 'pumpkin-basic'],
   ['番茄', 'tomato'], ['洋蔥', 'onion'], ['花椰', 'broccoli'], ['高麗菜', 'cabbage'], ['白菜', 'cabbage'], ['包子', 'dim-sum'], ['餃', 'dim-sum'], ['燒賣', 'dim-sum'],
   ['香腸', 'sausage'], ['熱狗', 'sausage'], ['麵', 'chinese'], ['便當', 'styrofoam-dinner'], ['西瓜', 'watermelon'], ['香蕉', 'banana'], ['蘋果', 'apple'], ['橘', 'orange'],
@@ -211,3 +211,7 @@ export function studentView(t, menu, mine, last) {
     <div class="tgs-btns three"><button class="tgs-like ${mine === 2 ? 'on' : ''}" data-v="2">😋<span>會吃完</span></button><button class="tgs-some ${mine === 1 ? 'on' : ''}" data-v="1">😐<span>會剩一點</span></button><button class="tgs-dis ${mine === 0 ? 'on' : ''}" data-v="0">😖<span>整份倒掉</span></button></div>
     <p class="small" style="text-align:center">憑平常真實的習慣投票，不抓挑食；時間到之前都可以改。</p></div>`;
 }
+
+// 全班投票裡「最多人會倒掉」的菜（劇情用）
+export function topDump(resp, menu) { let best = null, bn = 0; (menu || []).forEach((d, i) => { const t = tally(resp, i); const n = (t.waste || 0) + (t.some || 0); if (n > bn) { bn = n; best = d; } }); return best; }
+export function dumpList(resp, menu) { return (menu || []).map((d, i) => { const t = tally(resp, i); return { d, n: (t.waste || 0) + (t.some || 0) }; }).filter(x => x.n).sort((a, b) => b.n - a.n); }

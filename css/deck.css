@@ -710,3 +710,61 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .fp-g{background:var(--bc);padding:6px 10px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px}
 .fp-g small{width:100%;font-size:16px}
 .bs-slogan{margin-top:8px;font-size:40px;font-weight:900;background:#fff;border:4px solid var(--ink);display:inline-block;padding:4px 16px}
+
+/* ---------- 劇情：沒有愛心、旁白、問題彈窗 ---------- */
+.sty-hearts,.hud-hearts,.hud-cover{display:none!important}
+.sty-box.narr{background:#2b1d14;color:#fff}.sty-box.narr .sty-name{background:#555}
+.sty.asking::before{content:'';position:absolute;inset:0;background:rgba(10,20,40,.55);z-index:5;animation:fadeIn .3s}
+.sty-q.ask{z-index:6;left:50%!important;top:50%!important;right:auto!important;width:1180px!important;transform:translate(-50%,-50%);padding:34px 48px!important;border-width:10px;box-shadow:14px 14px 0 rgba(0,0,0,.35);animation:qPop .45s cubic-bezier(.3,1.5,.5,1)}
+.sty-q.ask .sty-qt{font-size:60px!important;text-align:center;margin-bottom:24px}
+.sty-q.ask .sty-opt{font-size:42px!important;grid-template-columns:1fr!important;background:#f4f4f4;border:5px solid #111;padding:12px 22px!important;margin:14px 0!important}
+@keyframes qPop{from{transform:translate(-50%,-50%) scale(.6);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+/* 學生端：問題放大 */
+.sts-ask{background:#fff;border:6px solid #111;box-shadow:6px 6px 0 rgba(0,0,0,.25);padding:16px 18px;margin:8px 0 14px;text-align:center;animation:tgPop .4s cubic-bezier(.3,1.5,.5,1)}
+.sts-ask small{display:block;font-weight:900;color:#c62828;font-size:18px}
+.sts-ask .s-q{font-size:30px;line-height:1.3;margin:6px 0 0}
+.sts .sts-opts .opt{font-size:26px;min-height:80px}
+/* ---------- 607 線索牆 ---------- */
+.cw{flex:1;display:flex;flex-direction:column;gap:18px}
+.cw-row{flex:1;display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:18px}
+.cw-card{background:#fff;border:6px solid var(--ink);box-shadow:6px 6px 0 rgba(0,0,0,.25);padding:16px 20px;position:relative}
+.cw-n{position:absolute;left:-6px;top:-6px;background:var(--red);color:#fff;padding:2px 12px;font-size:20px}
+.cw-card h3{font-size:32px;margin:14px 0 10px}
+.cw-food{display:flex;align-items:center;gap:10px;font-size:30px;font-weight:900;margin:8px 0}.cw-food img{width:56px;height:56px;image-rendering:pixelated}.cw-food em{margin-left:auto;font-style:normal;color:var(--red)}
+.cw-bar{display:grid;grid-template-columns:1fr 130px 36px;gap:8px;align-items:center;font-size:22px;font-weight:800;margin:8px 0;padding:2px 4px}
+.cw-bar i{height:20px;border:3px solid #111;background:#eee}.cw-bar i b{display:block;height:100%;background:#4f9cc4}.cw-bar em{font-style:normal}
+.cw-bar.top{background:#fff0b0;outline:3px solid var(--red)}
+.cw-flow{font-size:24px;font-weight:800;line-height:1.6}.cw-big{font-size:26px;font-weight:900;color:var(--red)}
+.cw-q{display:flex;align-items:center;justify-content:center;gap:24px;font-size:36px;font-weight:900}
+.cw-q b{color:#fff;text-shadow:2px 2px 0 #1b3d1f}
+.cw-before,.cw-after{background:#fff;border:6px solid var(--ink);padding:10px 22px}.cw-before{background:#ffe08a}
+/* ---------- 密室逃脫回顧 ---------- */
+.rc{flex:1;display:flex;flex-direction:column;gap:16px}
+.rc-row{flex:1;display:grid;grid-template-columns:1fr 1fr .9fr;gap:16px}
+.rc-card{background:#fff;border:6px solid var(--ink);box-shadow:6px 6px 0 rgba(0,0,0,.25);padding:12px 18px;animation:tgPop .5s cubic-bezier(.3,1.5,.5,1) both}
+.rc-card:nth-child(2){animation-delay:.25s}.rc-card:nth-child(3){animation-delay:.5s}
+.rc-card h3{font-size:28px;margin:0 0 6px;display:flex;justify-content:space-between}.rc-card h3 span{color:var(--red)}
+.rc-h{font-weight:900;font-size:21px;margin:8px 0 4px;color:#555}
+.rc-c{font-size:21px;font-weight:700;margin:4px 0;padding-left:10px;border-left:5px solid var(--gold)}
+.rc-ways{display:flex;flex-wrap:wrap;gap:6px}.rc-ways span{background:#e8f5e9;border:3px solid var(--ink);padding:3px 10px;font-weight:800;font-size:20px}
+.rc-times p{background:var(--bc);padding:8px 12px;margin:8px 0;font-size:20px;font-weight:700;border:3px solid var(--ink)}.rc-times b{display:block;font-size:26px}
+.chain{display:flex;align-items:center;justify-content:center;gap:10px}
+.chain>i{color:#fff;font-style:normal;font-size:34px;text-shadow:2px 2px 0 #1b3d1f}
+.chain-s{background:#fff;border:5px solid var(--ink);padding:6px 18px;display:flex;align-items:center;gap:8px}
+.chain-s span{font-size:34px}.chain-s b{font-size:26px}.chain-s small{font-size:18px;font-weight:700;color:#555}
+.chain-s.now{background:var(--gold)}
+/* ---------- 短影音介紹 ---------- */
+.fi{flex:1;display:grid;grid-template-columns:1.35fr 1fr;gap:20px}
+.fi-l{display:flex;flex-direction:column;gap:14px}
+.fi-why,.fi-demo,.fi-watch{background:#fff;border:6px solid var(--ink);box-shadow:6px 6px 0 rgba(0,0,0,.25);padding:14px 22px}
+.fi-why h3,.fi-demo h3{font-size:30px;margin:0 0 6px}.fi-why p{font-size:25px;font-weight:700;margin:0;line-height:1.45}
+.fi-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.fi-3>div{background:var(--gold);border:5px solid var(--ink);padding:10px;text-align:center;display:flex;flex-direction:column}
+.fi-3 span{font-size:44px}.fi-3 b{font-size:30px}.fi-3 small{font-size:19px;font-weight:700}
+.fi-watch{font-size:24px;font-weight:900;background:#e3f2fd}
+.fi-demo p{font-size:22px;margin:10px 0;font-weight:700}.fi-demo p b{display:block;color:var(--red)}
+.fi-phone{margin:10px auto 0;width:150px;height:90px;border:5px solid var(--ink);border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:17px;background:#fafafa}
+.rc-c{font-size:24px}.rc-h{font-size:23px}.rc-ways span{font-size:22px}.rc-card h3{font-size:30px}
+.cw-bar{font-size:25px;grid-template-columns:1fr 110px 36px}.cw-flow{font-size:27px}.cw-big{font-size:28px}
+.fi-3 small{font-size:21px}.fi-demo p{font-size:24px}

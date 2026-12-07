@@ -1,9 +1,9 @@
 import { connectDB } from './db.js';
 import { $, $$, esc, nl, QS, vals, ents, roomCode, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, csvDownload, fmtTime, cloudData, flatAnswers, cloudBox, layoutClouds } from './common.js';
-import { teacherShell, makeTeacher, tally, foodImg } from './trashgame.js';
+import { teacherShell, makeTeacher, tally, foodImg, topDump, dumpList } from './trashgame.js';
 import { teacherShell as newsShell, makeTeacher as makeNews, CLIP } from './newsclip.js';
 import { groupScores, monsterSVG, levelOf, BIG, bigOf } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, FILM_PLAN, ROLE_INFO, GAME_STEPS, GAME_RULES, FLOW_PHOTOS, PHOTO_CREDIT } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, FILM_PLAN, RECAP, RECAP_TIMES, CHAIN, FILM_WHY, FILM_DEMO, ROLE_INFO, GAME_STEPS, GAME_RULES, FLOW_PHOTOS, PHOTO_CREDIT } from './content.js';
 import { photoTag } from './common.js';
 
 const db = await connectDB();
@@ -328,11 +328,24 @@ const revealed = s => !!(st().reveal || {})[s.id];
 const TG = makeTeacher({ $, db, path: P, state: st, menu: () => R.meta.menu || DEFAULT_MENU, resp: () => resp('tg'), count: () => students().length, now, secs: () => R.meta.secs || 15 });
 const NV = makeNews({ $, db, path: P, state: st, resp: () => resp('clip'), count: () => students().length });
 const V = {
-  story: s => `<div class="sty"><div class="sty-hearts" id="styH">${Array.from({ length: 6 }, (_, k) => `<i class="${k < prevHearts(s) ? 'on' : ''}"></i>`).join('')}<b class="sty-hplus hidden" id="styHp"></b></div>
+  story: s => `<div class="sty">
     <div class="sty-mission hidden" id="styM"><small>${s.m === 7 ? '' : SLIDES.some(x => x.kind === 'story' && x.m === s.m && SLIDES.indexOf(x) < SLIDES.indexOf(s)) ? '✔ 任務進行中' : '新任務'}</small>${esc(MISSIONS[s.m])}</div>
-    <img class="sty-mascot" id="styFace" src="story/${s.lines[0].f}.png" alt="剩結食">
+    <img class="sty-mascot" id="styFace" src="story/${s.lines[0].f === 'narr' ? 'normal' : s.lines[0].f}.png" alt="剩結食" style="${s.lines[0].f === 'narr' ? 'visibility:hidden' : ''}">
     <div class="sty-q hidden" id="styQ"></div>
-    <div class="sty-box" id="styBox"><div class="sty-name">剩結食</div><div class="sty-text" id="styText"></div><div class="sty-next">▼ 點一下對話框跳到下一句</div></div></div>`,
+    <div class="sty-box" id="styBox"><div class="sty-name" id="styName">剩結食</div><div class="sty-text" id="styText"></div><div class="sty-next">▼ 點一下對話框跳到下一句</div></div></div>`,
+  clues: s => { const dl = dumpList(resp('tg'), R.meta.menu || DEFAULT_MENU).slice(0, 3), s1 = SLIDES.find(x => x.id === 'st1'), r1 = vals(resp('st1')), c1 = s1.opts.map((_, j) => r1.filter(v => v === j).length), t1 = Math.max(...c1);
+    return `<div class="cw"><div class="cw-row">
+      <div class="cw-card"><b class="cw-n">線索 1</b><h3>🗳️ 607 最常剩下</h3>${dl.map(x => `<p class="cw-food"><img src="${foodImg(x.d)}" alt="">${esc(x.d)}<em>${x.n} 人</em></p>`).join('') || '<p>（還沒有投票資料）</p>'}</div>
+      <div class="cw-card"><b class="cw-n">線索 2</b><h3>🙋 為什麼會剩</h3>${s1.opts.map((o, j) => `<p class="cw-bar ${c1[j] === t1 && t1 ? 'top' : ''}"><span>${esc(o)}</span><i><b style="width:${t1 ? c1[j] / t1 * 100 : 0}%"></b></i><em>${c1[j]}</em></p>`).join('')}</div>
+      <div class="cw-card"><b class="cw-n">線索 3</b><h3>🚚 倒掉以後</h3><p class="cw-flow">${FLOW.map(x => esc(x)).join(' → ')}</p><p class="cw-big">要經過 ${FLOW.length} 站，每站都要錢和人力</p></div></div>
+      <div class="cw-q"><span class="cw-before">🛑 倒掉「以前」擋住？</span><b>還是</b><span class="cw-after">♻️ 倒掉「以後」再處理？</span></div></div>`; },
+  recap: s => `<div class="rc"><div class="rc-row">${RECAP.map(L => `<div class="rc-card"><h3>${L.t}<span>${L.food}</span></h3><p class="rc-h">🔍 我們找到的線索</p>${L.clues.map(c => `<p class="rc-c">${esc(c)}</p>`).join('')}<p class="rc-h">💡 可以怎麼做</p><div class="rc-ways">${L.ways.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>`).join('')}
+      <div class="rc-card rc-times"><h3>⏰ 這些方法在午餐的哪個時候？</h3>${RECAP_TIMES.map(([i, t, d], k) => `<p class="big${k}"><b>${i} ${t}</b>${esc(d)}</p>`).join('')}</div></div>
+    <div class="chain">${CHAIN.map(([i, t, d], k) => `<div class="chain-s ${k === 0 ? 'now' : ''}"><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('<i>➜</i>')}</div></div>`,
+  filmintro: s => `<div class="fi"><div class="fi-l"><div class="fi-why"><h3>🎯 為什麼要拍？</h3><p>密室逃脫裡，你們找到了<b>證據</b>和<b>方法</b>。現在要把它變成 <b>30 秒短影音</b>，說服 607 全班——<b class="hl">四支影片，就是下週投票的四個選項！</b></p></div>
+      <div class="fi-3">${FILM_WHY.map(([i, t, d]) => `<div><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
+      <div class="fi-watch">👀 看別組影片時：要能說出「他們發現＿＿，所以要＿＿」，可能會被抽到回應！</div></div>
+    <div class="fi-demo"><h3>📱 示範腳本（盛餐組）</h3>${FILM_DEMO.map(([t, d]) => `<p><b>${t}</b>${esc(d)}</p>`).join('')}<div class="fi-phone"><i></i>直式・30 秒・一鏡到底</div></div></div>`,
   rules: s => `<div class="rules">${RULES.map(([i, t, d]) => `<div class="rule"><span class="rule-ic">${i}</span><div><h3>${t}</h3><p>${esc(d)}</p></div></div>`).join('')}</div>`,
   regroup: s => { const gl = groupsList(), gs = groupScores(R), tot = g => (gs.find(x => x.g === +g) || {}).total || 0;
     return `<div class="bigwrap"><div class="bigcols">${BIG.map((b, k) => { const mine = gl.filter(g => bigOf(R, g) === k);
@@ -495,6 +508,7 @@ function zoomView() {
     <button class="btn" id="zClose" style="position:absolute;right:20px;top:16px">關閉 ✕</button></div></div>`;
 }
 
+const fillT = t => t.replace('{dump}', topDump(resp('tg'), R.meta.menu || DEFAULT_MENU) || '青菜');
 let storyT = [];
 function stopStory() { storyT.forEach(t => { clearTimeout(t); clearInterval(t); }); storyT = []; }
 let storyAsked = false, storyShown = false; const storyCtl = {};
@@ -505,11 +519,11 @@ function storySync(s) {
   const top = cnt.indexOf(Math.max(...cnt));
   const hi = s.a != null ? s.a : top;
   const h = `<div class="sty-qt">📱 ${esc(s.q)}</div>${s.opts.map((o, j) => `<div class="sty-opt ${on ? '' : 'hide'} ${on && j === hi && r.length ? 'top' : ''}"><span>${'ABCD'[j]}. ${esc(o)}${on && s.a === j ? ' ✔︎' : ''}</span>${on ? `<i><b style="width:${cnt[j] / mx * 100}%"></b></i><em>${cnt[j]}</em>` : ''}</div>`).join('')}<div class="sty-cnt">已作答 ${r.length} / ${students().length} 人${on ? '' : '　　老師按「揭曉結果」看剩結食怎麼說'}</div>`;
-  if (q._h !== h) { q.innerHTML = h; q._h = h; } q.classList.remove('hidden');
+  if (q._h !== h) { q.innerHTML = h; q._h = h; } q.classList.remove('hidden'); q.classList.toggle('ask', !on); $('.sty').classList.toggle('asking', !on);
   if (on && !storyShown) {
     storyShown = true; stopStory();
     const A = s.after; $('#styFace').src = `story/${A.f}.png`; $('#styFace').className = 'sty-mascot bob';
-    $('#styText').textContent = A.t.replace('{top}', r.length ? s.opts[top] : '……'); $('#styM').classList.remove('hidden');
+    $('#styText').textContent = fillT(A.t).replace('{top}', r.length ? s.opts[top] : '……'); $('#styName').textContent = '剩結食'; $('#styBox').classList.remove('narr'); $('#styFace').style.visibility = ''; $('#styM').classList.remove('hidden');
     const f = prevHearts(s); if ((s.hearts ?? f) > f && !$$('#styH i.gain').length) setHearts(f, s.hearts);
   }
   if (!on && storyShown) { storyShown = false; $('#styM').classList.add('hidden'); }
@@ -532,7 +546,9 @@ function runStory(s) {
   const box = $('#styText'), face = $('#styFace'); if (!box) return;
   let li = 0, typing = false, full = '';
   const show = i => {
-    stopStory(); li = i; const L = s.lines[i]; full = L.t; typing = true;
+    stopStory(); li = i; const L = s.lines[i]; full = fillT(L.t); typing = true;
+    const nar = L.f === 'narr'; $('#styName').textContent = nar ? '📢 旁白' : '剩結食'; $('#styBox').classList.toggle('narr', nar); face.style.visibility = nar ? 'hidden' : '';
+    if (nar) { let k = 0; box.textContent = ''; const iv = setInterval(() => { box.textContent = full.slice(0, ++k); if (k >= full.length) { clearInterval(iv); finish(); } }, 55); storyT.push(iv); return; }
     face.src = `story/${L.f}.png`; face.className = 'sty-mascot'; void face.offsetWidth; face.classList.add(['shock', 'cry'].includes(L.f) ? 'shake' : 'bob');
     let k = 0; box.textContent = '';
     const iv = setInterval(() => { box.textContent = full.slice(0, ++k); if (k >= full.length) { clearInterval(iv); finish(); } }, 55); storyT.push(iv);

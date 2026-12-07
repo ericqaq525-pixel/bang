@@ -1,9 +1,9 @@
 import { connectDB } from './db.js';
 import { $, $$, esc, nl, QS, vals, ents, myId, debounce, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, fmtTime, cloudData, flatAnswers, cloudBox, layoutClouds } from './common.js';
-import { studentView, tally } from './trashgame.js';
+import { studentView, tally, topDump, foodImg, dumpList } from './trashgame.js';
 import { studentView as newsView, CLIP } from './newsclip.js';
 import { scoreOf, groupScores, monsterSVG, levelOf, BIG, bigOf } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, ROLE_INFO, GAME_STEPS, GAME_RULES } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, RECAP, RECAP_TIMES, CHAIN, FILM_WHY, FILM_DEMO, ROLE_INFO, GAME_STEPS, GAME_RULES } from './content.js';
 
 const db = await connectDB();
 const sid = myId(db.mode === 'local');
@@ -82,7 +82,7 @@ function enter() {
   db.on(P() + '/students', v => { ROOM.students = v || {}; const m = (v || {})[sid]; if (m) me = { name: m.name, group: m.group, role: m.role, team: m.team, leader: m.leader }; else if (me) return kicked(); changed(); });
   db.on(P() + '/group', v => { ROOM.group = v || {}; changed(); });
   db.on(`${P()}/game/${sid}`, v => { GM = v; drawScore(); });
-  db.on(`${P()}/resp`, v => { RESP = v || {}; drawScore(); if (slide().kind === 'film') live.film(); else if (['regroup', 'bigshow'].includes(slide().kind)) { key = ''; changed(); } });
+  db.on(`${P()}/resp`, v => { RESP = v || {}; drawScore(); if (slide().kind === 'film') live.film(); else if (['regroup', 'bigshow', 'clues'].includes(slide().kind)) { key = ''; changed(); } });
   db.on(`${P()}/game`, v => { GAMES = v || {}; drawScore(); });
   db.on(`${P()}/bonus`, v => { BONUS = v || {}; drawScore(); });
   setInterval(tick, 500);
@@ -116,6 +116,7 @@ $('#shareBtn').onclick = openShare;
 const st = () => ROOM.state || {};
 const slide = () => SLIDES[Math.min(SLIDES.length - 1, Math.max(0, st().slide || 0))];
 const menu = () => ROOM.meta.menu || DEFAULT_MENU;
+const fillT = t => t.replace('{dump}', topDump(RESP.tg, menu()) || '青菜');
 const myG = () => +me?.group || 0;
 const group = g => (ROOM.group || {})[g] || {};
 const allGroups = () => vals(ROOM.students).map(s => +s.group).filter(Boolean);
@@ -198,12 +199,19 @@ const teamBox = () => { const tl = teamList();
       ${tl.length < 2 ? '<p class="small" style="text-align:center">✔ 小組建立好了！兩人共用這台平板就可以。<br>（如果夥伴想用自己的平板，輸入上面的代碼加入）</p>' : '<p class="small" style="text-align:center">人到齊了！請看大螢幕 👀</p>'}</div>`; };
 const V = {
   story: s => { const on = !!(st().reveal || {})[s.id], mine = M[s.id];
-    if (!s.q) return `<div class="sts"><img class="sts-face" src="story/${s.lines[s.lines.length - 1].f}.png" alt="剩結食"><div class="sts-bubble">${s.lines.map(l => esc(l.t)).join('<br>')}</div><div class="sts-mission"><small>📜 新任務</small>${esc(MISSIONS[s.m])}</div></div>`;
+    if (!s.q) return `<div class="sts"><img class="sts-face" src="story/${s.lines[s.lines.length - 1].f}.png" alt="剩結食"><div class="sts-bubble">${s.lines.filter(l => l.f !== 'narr').map(l => esc(fillT(l.t))).join('<br>')}</div><div class="sts-mission"><small>📜 新任務</small>${esc(MISSIONS[s.m])}</div></div>`;
     if (on) return `<div class="sts"><img class="sts-face" src="story/${s.after.f}.png" alt="剩結食"><div class="sts-bubble">👀 剩結食在大螢幕上公布大家的答案了，抬頭看看！</div>
       <p class="small">你選的是：<b class="hl">${mine != null ? esc(s.opts[mine]) : '（沒有作答）'}</b></p>${s.a != null ? `<p class="s-q ${mine === s.a ? 'res-ok' : 'res-no'}" style="text-align:center">${mine === s.a ? '🎉 答對了！+12 分' : mine != null ? `正確答案是「${esc(s.opts[s.a])}」　+2 分` : '沒有作答'}</p>` : mine != null ? '<p class="small" style="text-align:center">參與作答 +2 分</p>' : ''}<div class="sts-mission"><small>${s.m === 7 ? '🎉' : '📜 新任務'}</small>${esc(MISSIONS[s.m])}</div></div>`;
-    return `<div class="sts"><img class="sts-face" src="story/${s.lines[s.lines.length - 1].f}.png" alt="剩結食"><div class="sts-bubble"><b>剩結食：</b>${esc(s.lines[s.lines.length - 1].t)}</div>
-      <div class="s-q">${esc(s.q)}</div><div class="sts-opts">${s.opts.map((o, j) => `<button class="opt ${mine === j ? 'on' : ''}" data-j="${j}">${esc(o)}</button>`).join('')}</div>
+    return `<div class="sts"><img class="sts-face" src="story/${s.lines[s.lines.length - 1].f}.png" alt="剩結食"><div class="sts-ask"><small>🍙 剩結食問你</small><div class="s-q">${esc(s.q)}</div></div><div class="sts-opts">${s.opts.map((o, j) => `<button class="opt ${mine === j ? 'on' : ''}" data-j="${j}">${esc(o)}</button>`).join('')}</div>
       <p class="small" style="text-align:center">老師揭曉前都可以改，答案會出現在大螢幕上</p></div>`; },
+  clues: () => { const dl = dumpList(RESP.tg, menu()).slice(0, 3);
+    return `<div class="peerbox"><b>線索 1｜607 最常剩下</b><br>${dl.map(x => `<img src="${foodImg(x.d)}" alt="" style="width:34px;vertical-align:middle"> ${esc(x.d)}`).join('　') || '（還沒有資料）'}</div>
+      <div class="peerbox"><b>線索 2｜為什麼會剩</b><br>看大螢幕上的長條圖</div><div class="peerbox"><b>線索 3｜倒掉以後</b><br>${FLOW.map(esc).join(' → ')}</div>
+      <p class="s-q" style="text-align:center">🤔 想一想：要在倒掉「以前」擋住，還是倒掉「以後」再處理？</p>`; },
+  recap: () => `${RECAP.map(L => `<div class="peerbox"><b>${L.t}｜${L.food}</b><br>🔍 ${L.clues.map(esc).join('<br>🔍 ')}<br>💡 ${L.ways.map(esc).join('、')}</div>`).join('')}
+      <p class="s-q" style="text-align:center">你們在遊戲裡選了哪一個方法？它在午餐的哪個時候？</p><div class="tmem">${RECAP_TIMES.map(([i, t, d]) => `<span>${i} <b>${t}</b>${esc(d)}</span>`).join('')}</div>`,
+  filmintro: () => `<div class="paper">🎯 四支短影音，就是下週 607 投票的四個選項！</div>${FILM_WHY.map(([i, t, d]) => `<div class="peerbox"><b>${i} ${t}</b><br>${esc(d)}</div>`).join('')}
+      <p style="font-weight:800;margin:10px 0 4px">📱 示範腳本（盛餐組）</p>${FILM_DEMO.map(([t, d]) => `<p class="small"><b>${t}</b>　${esc(d)}</p>`).join('')}`,
   rules: () => `<div class="rules s-rules">${RULES.map(([i, t, d]) => `<div class="rule"><span class="rule-ic">${i}</span><div><b>${t}</b><p>${esc(d)}</p></div></div>`).join('')}</div>`,
   regroup: () => { const k = myBig(), b = BIG[k], gs = bigGroups(k);
     return `<div class="s-big big${k}"><small>你們是</small><div class="s-bign">${b.ic} ${b.n}</div><p>${b.d}</p></div>
