@@ -1,9 +1,9 @@
 import { connectDB } from './db.js';
 import { $, $$, esc, nl, QS, vals, ents, myId, debounce, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, fmtTime, cloudData, flatAnswers, cloudBox, layoutClouds } from './common.js';
-import { studentView, tally, topDump, foodImg, dumpList } from './trashgame.js';
+import { studentView, tally, topDump, foodImg, dumpList, fixMenu } from './trashgame.js';
 import { studentView as newsView, CLIP } from './newsclip.js';
 import { scoreOf, groupScores, monsterSVG, levelOf, BIG, bigOf } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, RECAP, RECAP_TIMES, CHAIN, FILM_WHY, FILM_DEMO, POSTER, POSTER_DEMO, POSTER_TIPS, COSHARE, ROLE_INFO, GAME_STEPS, GAME_RULES } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, RECAP, RECAP_TIMES, CHAIN, FILM_WHY, FILM_DEMO, POSTER, POSTER_DEMO, POSTER_TIPS, COSHARE, ZONES, COSHARE_STEPS, ROLE_INFO, GAME_STEPS, GAME_RULES } from './content.js';
 
 const db = await connectDB();
 const sid = myId(db.mode === 'local');
@@ -115,7 +115,7 @@ $('#shareBtn').onclick = openShare;
 // ---------- 共用 ----------
 const st = () => ROOM.state || {};
 const slide = () => SLIDES[Math.min(SLIDES.length - 1, Math.max(0, st().slide || 0))];
-const menu = () => ROOM.meta.menu || DEFAULT_MENU;
+const menu = () => fixMenu(ROOM.meta.menu) || DEFAULT_MENU;
 const fillT = t => t.replace('{dump}', topDump(RESP.tg, menu()) || '青菜');
 const myG = () => +me?.group || 0;
 const group = g => (ROOM.group || {})[g] || {};
@@ -217,19 +217,20 @@ const V = {
       ${POSTER.map(x => `<div class="field"><label for="ps_${x.k}">${x.ic} ${x.t}｜<small>${esc(x.d)}</small></label><input id="ps_${x.k}" type="text" maxlength="40" placeholder="${esc(x.ph)}" value="${esc(p[x.k] || '')}"></div>`).join('')}
       <div class="tmem">${POSTER_TIPS.map(t => `<span>${esc(t)}</span>`).join('')}</div>`; },
   coshare: () => { const k = myBig(), b = BIG[k], done = !!(RESP.coshare || {})[sid], p = (RESP.poster || {})[sid] || {};
-    return `<div class="s-big big${k} sm"><div class="s-bign">${b.ic} ${b.n}區</div><p>和同一區的組輪流分享</p></div>
-      <div class="peerbox"><b>🗣️ 輪到你們時這樣說：</b><br>${esc(COSHARE.say)}</div>
+    return `<div class="s-big big${k} sm"><div class="s-bign">${b.ic} ${b.n.replace('組', '區')}</div><p>負責：${esc(ZONES[k].do)}</p></div>
+      <div class="paper">❓ 這一區要一起回答：<b>${esc(ZONES[k].ask)}</b></div>
+      ${COSHARE_STEPS.map(([n, t, d]) => `<div class="peerbox"><b>${n}. ${t}</b>　${esc(d)}</div>`).join('')}
+      <div class="peerbox">🗣️ 分享時這樣說：<br>${esc(COSHARE.say)}</div>
       ${(p.slogan || '').trim() ? `<div class="paper">📣 你們的標語：<b>${esc(p.slogan)}</b></div>` : ''}
-      <div class="peerbox"><b>👂 聽別組時：</b><br>${esc(COSHARE.listen)}<br>記住一句讓你<b>印象深刻的口號</b>，等一下可能會用到！</div>
       <button class="btn big ${done ? 'alt' : ''}" id="csDone" style="width:100%;margin-top:10px">${done ? '✅ 我們分享完了（再按一次取消）' : '我們分享完了 ✅'}</button>`; },
   rep: () => { const rp = st().rep || {}, k = myBig();
-    if (Object.values(rp).includes(sid)) return waitBox(`🎤 你們被抽中當代表！<br>兩人選一位上台，分享：<br>① 你們這一區的海報（標語＋方法）<br>② 別組一句讓你印象深刻的口號`);
+    if (Object.values(rp).includes(sid)) return waitBox(`🎤 你們被抽中當代表！<br>兩人選一位上台，分享：<br>① 自己組的海報（標語＋方法）<br>② 這一區選出的最棒口號`);
     return waitBox(rp[k] ? `🎤 ${BIG[k].n}區的代表已經抽出來了！<br>專心聽代表分享 👂` : `🎲 老師正在抽 ${BIG[k].n}區的代表……<br>準備好你們的海報！`); },
   rules: () => `<div class="rules s-rules">${RULES.map(([i, t, d]) => `<div class="rule"><span class="rule-ic">${i}</span><div><b>${t}</b><p>${esc(d)}</p></div></div>`).join('')}</div>`,
   regroup: () => { const k = myBig(), b = BIG[k], gs = bigGroups(k);
-    return `<div class="s-big big${k}"><small>你們是</small><div class="s-bign">${b.ic} ${b.n}</div><p>${b.d}</p></div>
-      <p class="s-q" style="text-align:center">🏃 帶著平板，到「${b.n}」的角落集合！</p>
-      <div class="paper">🤝 到了以後，每一組輪流說一句：<br><b>「我們選了＿＿，因為我們找到的線索是＿＿。」</b><br>大家的線索合起來，就是短影音的「問題源頭」！</div>
+    return `<div class="s-big big${k}"><small>你們是</small><div class="s-bign">${b.ic} ${b.n.replace('組', '區')}</div><p>負責：${esc(ZONES[k].do)}</p></div>
+      <p class="s-q" style="text-align:center">🏃 帶著海報和平板，到「${b.n.replace('組', '區')}」集合！</p>
+      <div class="paper">🖍️ 記得帶著你們的海報！等一下要在這一區輪流分享。</div>
       <div class="tmem">${gs.map(g => `<span class="${g === myG() ? 'me' : ''}"><b>${g}</b>${ROOM_names(g)}</span>`).join('')}</div>`; },
   film: () => { const k = myBig(), b = BIG[k], f = (RESP.film || {})[k] || {};
     return `<div class="s-big big${k} sm"><div class="s-bign">${b.ic} ${b.n}</div><p>大組共用一份腳本，誰都可以改</p></div>

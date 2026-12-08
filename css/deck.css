@@ -826,3 +826,27 @@ img[src*="upload.wikimedia.org"]{object-fit:cover;image-rendering:auto}
 .rep-who b{font-size:40px}.rep-who small{font-size:22px;font-weight:800}.rep-who p{font-size:22px;font-weight:800;margin:8px 0 0;color:var(--red)}
 .rep-who.empty{font-size:90px;font-weight:900;color:#bbb}
 .rep-c .btn{font-size:24px}.show-btns.sm{display:flex;gap:6px}.show-btns.sm .btn{flex:1;font-size:20px;padding:6px}
+.one-route{gap:14px 22px}.one-route .agd-step{padding:12px 18px}
+.one-route .agd-step,.one-route .agd-t{font-size:32px;white-space:nowrap}
+/* 任務路線：單欄、置中、對齊 */
+.one-route{display:flex!important;flex-direction:column;gap:0!important;width:1180px!important;background:#fff;border:7px solid var(--ink);box-shadow:8px 8px 0 rgba(0,0,0,.25);padding:10px 30px}
+.one-route .agd-step{display:grid!important;grid-template-columns:52px 50px 1fr 150px;align-items:center;gap:14px;padding:10px 0!important;font-size:32px!important;white-space:nowrap}
+.one-route .agd-t{font-size:32px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.one-route .agd-step b{width:46px;height:46px;font-size:28px}.one-route .agd-ic{font-size:34px;text-align:center}
+.one-route .agd-step em{font-size:22px;text-align:center;justify-self:end}
+/* 任務路線：單欄、對齊 */
+.one-route{display:flex;flex-direction:column;gap:10px;width:1000px}
+.one-route .agd-step{display:grid;grid-template-columns:52px 56px 1fr 130px;align-items:center;gap:14px;padding:10px 20px;margin:0;background:#fff;border:5px solid var(--ink);box-shadow:5px 5px 0 rgba(0,0,0,.2);font-size:32px}
+.one-route .agd-step>b{width:46px;height:46px;display:flex;align-items:center;justify-content:center;font-size:28px}
+.one-route .agd-ic{font-size:36px;text-align:center}.one-route .agd-t{font-size:32px;font-weight:900;white-space:nowrap}
+.one-route .agd-step em{justify-self:end;font-size:20px}
+.rc-t4.zones>div{padding:18px 14px;gap:6px}.rc-t4.zones span{font-size:60px}.rc-t4.zones b{font-size:44px}
+.z-do{font-size:24px;font-weight:900;margin:4px 0}.z-eg{font-size:20px;font-weight:700;margin:0;color:#444}
+.z-ask{font-size:22px;font-weight:900;background:#fff;border:3px solid var(--ink);padding:6px 8px;margin:8px 0 0}
+.z-ask.sm{font-size:17px;margin:0 0 4px}
+.cs-steps{display:flex;align-items:center;justify-content:center;gap:12px}
+.cs-steps>div{background:#fff;border:5px solid var(--ink);box-shadow:5px 5px 0 rgba(0,0,0,.2);padding:8px 18px;display:flex;align-items:center;gap:10px}
+.cs-steps b{background:var(--red);color:#fff;width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:26px}
+.cs-steps span{font-size:28px;font-weight:900}.cs-steps small{font-size:18px;font-weight:700;color:#555}
+.cs-steps>i{color:#fff;font-style:normal;font-size:30px;text-shadow:2px 2px 0 #1b3d1f}
+.cs-steps>div{padding:6px 14px;gap:8px}.cs-steps span{font-size:24px;white-space:nowrap}.cs-steps small{font-size:16px;max-width:190px}
