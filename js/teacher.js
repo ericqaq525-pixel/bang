@@ -1,9 +1,9 @@
 import { connectDB } from './db.js';
 import { $, $$, esc, nl, QS, vals, ents, roomCode, sprite, kidFor, hashStr, sfx, partnerGroup, voteSummary, csvDownload, fmtTime, cloudData, flatAnswers, cloudBox, layoutClouds } from './common.js';
-import { teacherShell, makeTeacher, tally, foodImg, topDump, dumpList } from './trashgame.js';
+import { teacherShell, makeTeacher, tally, foodImg, topDump, dumpList, PHOTO_NOTE } from './trashgame.js';
 import { teacherShell as newsShell, makeTeacher as makeNews, CLIP } from './newsclip.js';
 import { groupScores, monsterSVG, levelOf, BIG, bigOf } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, FILM_PLAN, RECAP, RECAP_TIMES, CHAIN, FILM_WHY, FILM_DEMO, ROLE_INFO, GAME_STEPS, GAME_RULES, FLOW_PHOTOS, PHOTO_CREDIT } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, SELF, DATA_ROWS, DATA_Q, CLUE_NAMES, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, FILM_PLAN, RECAP, RECAP_TIMES, CHAIN, FILM_WHY, FILM_DEMO, POSTER, POSTER_DEMO, POSTER_TIPS, COSHARE, ROLE_INFO, GAME_STEPS, GAME_RULES, FLOW_PHOTOS, PHOTO_CREDIT } from './content.js';
 import { photoTag } from './common.js';
 
 const db = await connectDB();
@@ -193,7 +193,7 @@ $('#listBtn').onclick = () => {
   pop('#slideList');
 };
 $('#timerBtn').onclick = () => {
-  const sug = { regroup: 3, film: 12, bigshow: 10, show: 5, reason: 3, sort: 4, video: 6, share: 4, game: R.meta.gameMin || 12, proposal: 8, decorate: 5, peer: 6, revise: 5, exit: 3 }[cur().kind];
+  const sug = { poster: 10, coshare: 8, rep: 6, regroup: 3, film: 12, bigshow: 10, show: 5, reason: 3, sort: 4, video: 6, share: 4, game: R.meta.gameMin || 12, proposal: 8, decorate: 5, peer: 6, revise: 5, exit: 3 }[cur().kind];
   $('#timerPop').innerHTML = `<h3>倒數計時（學生平板也會顯示）</h3><div class="chips">${[1, 2, 3, 5, 8, 10, 12, 15].map(m => `<button class="chip ${m === sug ? 'on' : ''}" data-m="${m}">${m} 分</button>`).join('')}</div>
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm red" id="tStop">停止計時</button></div>`;
   $$('#timerPop [data-m]').forEach(b => b.onclick = () => { db.set(P() + '/state/timer', { end: now() + b.dataset.m * 60000, total: b.dataset.m * 60 }); pop('#timerPop'); });
@@ -334,18 +334,30 @@ const V = {
     <div class="sty-q hidden" id="styQ"></div>
     <div class="sty-box" id="styBox"><div class="sty-name" id="styName">剩結食</div><div class="sty-text" id="styText"></div><div class="sty-next">▼ 點一下對話框跳到下一句</div></div></div>`,
   clues: s => { const dl = dumpList(resp('tg'), R.meta.menu || DEFAULT_MENU).slice(0, 3), s1 = SLIDES.find(x => x.id === 'st1'), r1 = vals(resp('st1')), c1 = s1.opts.map((_, j) => r1.filter(v => v === j).length), t1 = Math.max(...c1);
-    return `<div class="cw"><div class="cw-row">
-      <div class="cw-card"><b class="cw-n">線索 1</b><h3>🗳️ 607 最常剩下</h3>${dl.map(x => `<p class="cw-food"><img src="${foodImg(x.d)}" alt="">${esc(x.d)}<em>${x.n} 人</em></p>`).join('') || '<p>（還沒有投票資料）</p>'}</div>
-      <div class="cw-card"><b class="cw-n">線索 2</b><h3>🙋 為什麼會剩</h3>${s1.opts.map((o, j) => `<p class="cw-bar ${c1[j] === t1 && t1 ? 'top' : ''}"><span>${esc(o)}</span><i><b style="width:${t1 ? c1[j] / t1 * 100 : 0}%"></b></i><em>${c1[j]}</em></p>`).join('')}</div>
-      <div class="cw-card"><b class="cw-n">線索 3</b><h3>🚚 倒掉以後</h3><p class="cw-flow">${FLOW.map(x => esc(x)).join(' → ')}</p><p class="cw-big">要經過 ${FLOW.length} 站，每站都要錢和人力</p></div></div>
-      <div class="cw-q"><span class="cw-before">🛑 倒掉「以前」擋住？</span><b>還是</b><span class="cw-after">♻️ 倒掉「以後」再處理？</span></div></div>`; },
-  recap: s => `<div class="rc"><div class="rc-row">${RECAP.map(L => `<div class="rc-card"><h3>${L.t}<span>${L.food}</span></h3><p class="rc-h">🔍 我們找到的線索</p>${L.clues.map(c => `<p class="rc-c">${esc(c)}</p>`).join('')}<p class="rc-h">💡 可以怎麼做</p><div class="rc-ways">${L.ways.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>`).join('')}
-      <div class="rc-card rc-times"><h3>⏰ 這些方法在午餐的哪個時候？</h3>${RECAP_TIMES.map(([i, t, d], k) => `<p class="big${k}"><b>${i} ${t}</b>${esc(d)}</p>`).join('')}</div></div>
-    <div class="chain">${CHAIN.map(([i, t, d], k) => `<div class="chain-s ${k === 0 ? 'now' : ''}"><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('<i>➜</i>')}</div></div>`,
-  filmintro: s => `<div class="fi"><div class="fi-l"><div class="fi-why"><h3>🎯 為什麼要拍？</h3><p>密室逃脫裡，你們找到了<b>證據</b>和<b>方法</b>。現在要把它變成 <b>30 秒短影音</b>，說服 607 全班——<b class="hl">四支影片，就是下週投票的四個選項！</b></p></div>
-      <div class="fi-3">${FILM_WHY.map(([i, t, d]) => `<div><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div>
-      <div class="fi-watch">👀 看別組影片時：要能說出「他們發現＿＿，所以要＿＿」，可能會被抽到回應！</div></div>
-    <div class="fi-demo"><h3>📱 示範腳本（盛餐組）</h3>${FILM_DEMO.map(([t, d]) => `<p><b>${t}</b>${esc(d)}</p>`).join('')}<div class="fi-phone"><i></i>直式・30 秒・一鏡到底</div></div></div>`,
+    if (s.part === 1) return `<div class="one"><div class="one-foods">${dl.map((x, k) => `<figure style="animation-delay:${k * .2}s"><img src="${foodImg(x.d)}" alt=""><figcaption>${esc(x.d)}</figcaption><em>${x.n} 人會剩下</em></figure>`).join('') || '<p class="one-big">（還沒有投票資料）</p>'}</div></div>`;
+    if (s.part === 2) return `<div class="one"><div class="one-bars">${s1.opts.map((o, j) => `<p class="cw-bar ${c1[j] === t1 && t1 ? 'top' : ''}"><span>${esc(o)}</span><i><b style="width:${t1 ? c1[j] / t1 * 100 : 0}%"></b></i><em>${c1[j]}</em></p>`).join('')}</div></div>`;
+    if (s.part === 3) return `<div class="one"><div class="one-flow">${FLOW.map((x, k) => `<span style="animation-delay:${k * .15}s">${esc(x)}</span>`).join('<i>➜</i>')}</div><p class="one-big">要經過 ${FLOW.length} 站，每一站都要人力和錢</p></div>`;
+    return `<div class="one"><div class="cw-q"><span class="cw-before">🛑 倒掉「以前」就擋住？</span><b>還是</b><span class="cw-after">♻️ 倒掉「以後」再處理？</span></div><p class="one-big">想一想，再看剩結食的問題 👉</p></div>`; },
+  recap: s => { if (s.part < 2) { const L = RECAP[s.part]; return `<div class="one"><div class="rc-one"><div class="rc-food">${L.food}</div><div class="rc-col"><p class="rc-h">🔍 我們找到的線索</p>${L.clues.map((c, k) => `<p class="rc-c" style="animation-delay:${k * .2}s">${esc(c)}</p>`).join('')}<p class="rc-h">💡 可以怎麼做</p><div class="rc-ways">${L.ways.map(w => `<span>${esc(w)}</span>`).join('')}</div></div></div></div>`; }
+    if (s.part === 2) return `<div class="one"><div class="rc-t4">${RECAP_TIMES.map(([i, t, d], k) => `<div class="big${k}" style="animation-delay:${k * .15}s"><span>${i}</span><b>${t}</b><small>${esc(d)}</small></div>`).join('')}</div></div>`;
+    return `<div class="one"><div class="chain big">${CHAIN.map(([i, t, d], k) => `<div class="chain-s ${k === 0 ? 'now' : ''}" style="animation-delay:${k * .2}s"><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('<i>➜</i>')}</div></div>`; },
+  filmintro: s => s.part === 1 ? `<div class="one"><p class="one-big">密室逃脫裡，你們找到了<b>證據</b>和<b>方法</b>。</p><p class="one-big">把它拍成 <b class="hl">30 秒短影音</b>，說服 607 全班！</p><p class="one-big gold">🗳️ 四支影片 ＝ 下週投票的四個選項</p></div>`
+    : s.part === 2 ? `<div class="one"><div class="fi-3 big">${FILM_WHY.map(([i, t, d], k) => `<div style="animation-delay:${k * .15}s"><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div></div>`
+    : `<div class="one"><div class="fi-demo big">${FILM_DEMO.map(([t, d], k) => `<p style="animation-delay:${k * .15}s"><b>${t}</b>${esc(d)}</p>`).join('')}</div></div>`,
+  poster: s => { const pr = resp('poster');
+    if (s.part === 1) return `<div class="one"><div class="pst">${POSTER.map((x, k) => `<div class="pst-${x.k}" style="animation-delay:${k * .2}s"><span>${x.ic} ${x.t}</span><small>${esc(x.d)}</small></div>`).join('')}</div></div>`;
+    if (s.part === 2) return `<div class="one"><div class="pst demo"><div class="pst-slogan"><b>${esc(POSTER_DEMO.slogan)}</b></div><div class="pst-why"><span>🔍 我們發現</span><p>${esc(POSTER_DEMO.why)}</p></div><div class="pst-how"><span>💡 我們要</span><p>${esc(POSTER_DEMO.how)}</p></div><i class="pst-pic">🍙</i></div></div>`;
+    const sl = students().map(x => ({ x, p: pr[x.id] || {} })), done = sl.filter(o => (o.p.slogan || '').trim());
+    return `<div class="film-low3 two"><div class="film-box"><h3>🖍️ 畫海報小提醒</h3>${POSTER_TIPS.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+      <div class="film-box"><h3>📣 已寫好標語：${done.length} / ${sl.length} 組</h3><div class="pst-list">${done.slice(-8).map(o => `<p><b>第 ${o.x.group} 組</b>${esc(o.p.slogan)}</p>`).join('') || '<p>（在平板寫好標語就會出現在這裡）</p>'}</div></div></div>`; },
+  coshare: s => { const cr = resp('coshare'), gl = groupsList();
+    return `<div class="cs"><div class="cs-say"><p>🗣️ ${esc(COSHARE.say)}</p><p>👂 ${esc(COSHARE.listen)}</p></div><div class="bigcols">${BIG.map((b, k) => { const mine = gl.filter(g => bigOf(R, g) === k), ms = mine.flatMap(g => membersOf(g)), dn = ms.filter(m => cr[m.id]).length;
+      return `<div class="bigcol big${k}"><h3>${b.ic} ${b.n}區<small>分享完 ${dn} / ${ms.length} 組</small></h3>${ms.map(m => `<p class="cs-p ${cr[m.id] ? 'ok' : ''}">${cr[m.id] ? '✅' : '⬜'} 第 ${m.group} 組・${esc(m.name)}</p>`).join('')}</div>`; }).join('')}</div></div>`; },
+  rep: s => { const rp = st().rep || {}, gl = groupsList(), pr = resp('poster');
+    return `<div class="rep"><div class="cs-say"><p>🎤 代表上台說：① 我們這一區的海報（標語＋方法）　② 別組一句讓你印象深刻的口號</p></div><div class="bigcols">${BIG.map((b, k) => { const mine = gl.filter(g => bigOf(R, g) === k), who = rp[k] ? (R.students || {})[rp[k]] : null;
+      return `<div class="bigcol big${k} rep-c"><h3>${b.ic} ${b.n}區<small>${mine.map(g => `第 ${g} 組`).join('、') || '（沒有小組）'}</small></h3>
+        ${who ? `<div class="rep-who">🎤 <b>${esc(who.name)}</b><small>第 ${who.group} 組</small>${((pr[rp[k]] || {}).slogan || '').trim() ? `<p>📣 ${esc(pr[rp[k]].slogan)}</p>` : ''}</div>` : '<div class="rep-who empty">？</div>'}
+        <button class="btn ${who ? 'alt' : ''}" data-rep="${k}" ${mine.length ? '' : 'disabled'}>🎲 ${who ? '重抽' : '抽代表'}</button><div class="show-btns sm"><button class="btn" data-rb="${k}" data-n="3">全區 ＋3</button><button class="btn" data-rb="${k}" data-n="5">＋5</button></div></div>`; }).join('')}</div></div>`; },
   rules: s => `<div class="rules">${RULES.map(([i, t, d]) => `<div class="rule"><span class="rule-ic">${i}</span><div><h3>${t}</h3><p>${esc(d)}</p></div></div>`).join('')}</div>`,
   regroup: s => { const gl = groupsList(), gs = groupScores(R), tot = g => (gs.find(x => x.g === +g) || {}).total || 0;
     return `<div class="bigwrap"><div class="bigcols">${BIG.map((b, k) => { const mine = gl.filter(g => bigOf(R, g) === k);
@@ -353,24 +365,24 @@ const V = {
         <em>${mine.reduce((a, g) => a + membersOf(g).length, 0)} 人</em></div>`; }).join('')}</div>
       <p class="bigtip">① 帶平板到角落集合　② 每組說「我們選了＿＿，因為線索＿＿」　③ 開始短影音！（點小組卡片可換大組、平衡人數）</p></div>`; },
   film: s => { const fr = resp('film');
-    return `<div class="film"><div class="sv-bar">${FILM.map(f => `<div class="sv-seg sv-${f.k}"><span>${f.ic}</span><b>${f.t.split('｜')[1]}</b><small>${f.t.split('｜')[0]}</small></div>`).join('')}</div>
-    <div class="film-low3"><div class="film-box"><h3>📱 三種範本選一種</h3>${FILM_TPL.map(([i, t, d]) => `<p><span>${i}</span><b>${t}</b><br><small>${d}</small></p>`).join('')}</div>
-      <div class="film-box"><h3>⏱ 12 分鐘怎麼用</h3>${FILM_PLAN.map(([t, d]) => `<p><b class="fp-t">${t}</b>${d}</p>`).join('')}<p class="fp-rule">直式拍攝・不用剪接・人人都要入鏡</p></div>
-      <div class="film-box"><h3>📝 各大組腳本</h3>${BIG.map((b, k) => { const f = fr[k] || {}, n = FILM.filter(x => (f[x.k] || '').trim()).length; return `<p class="big${k} fp-g"><b>${b.ic} ${b.n}</b><span>${FILM.map(x => (f[x.k] || '').trim() ? '✅' : '⬜').join('')}</span>${f.tpl != null ? `<small>${FILM_TPL[f.tpl][1]}</small>` : ''}</p>`; }).join('')}</div></div></div>`; },
+    if (s.part === 1) return `<div class="one"><div class="sv-bar big">${FILM.map(f => `<div class="sv-seg sv-${f.k}"><span>${f.ic}</span><b>${f.t.split('｜')[1]}</b><small>${f.t.split('｜')[0]}</small></div>`).join('')}</div><p class="one-big">📱 平板直拿・一鏡到底・不用剪接・最後全組入鏡</p></div>`;
+    if (s.part === 2) return `<div class="one"><div class="fi-3 big tpl">${FILM_TPL.map(([i, t, d]) => `<div><span>${i}</span><b>${t}</b><small>${d}</small></div>`).join('')}</div></div>`;
+    return `<div class="film-low3 two"><div class="film-box"><h3>⏱ 12 分鐘怎麼用</h3>${FILM_PLAN.map(([t, d]) => `<p><b class="fp-t">${t}</b>${d}</p>`).join('')}</div>
+      <div class="film-box"><h3>📝 各大組腳本進度</h3>${BIG.map((b, k) => { const f = fr[k] || {}; return `<p class="big${k} fp-g"><b>${b.ic} ${b.n}</b><span>${FILM.map(x => (f[x.k] || '').trim() ? '✅' : '⬜').join('')}</span>${f.tpl != null ? `<small>${FILM_TPL[f.tpl][1]}</small>` : ''}</p>`; }).join('')}</div></div>`; },
   bigshow: s => { const bs = st().bs || {}, done = bs.done || {}, gl = groupsList();
     if (bs.b != null) { const b = BIG[bs.b], mine = gl.filter(g => bigOf(R, g) === +bs.b), pk = (bs.pick || []).map(id => (R.students || {})[id]).filter(Boolean);
       return `<div class="bs-spot big${bs.b}"><div class="bs-head"><span class="bs-now">🎬 首映中</span><h2>${b.ic} ${b.n}</h2><p>${mine.map(g => `第 ${g} 組`).join('・')}</p>${((resp('film')[bs.b] || {}).slogan || '').trim() ? `<div class="bs-slogan">📣 ${esc(resp('film')[bs.b].slogan)}</div>` : ''}</div>
         <div class="bs-pick">${pk.length ? pk.map(x => `<div class="bs-who">🎤 第 ${x.group} 組・<b>${esc(x.name)}</b></div>`).join('') + '<p class="bs-say">「我覺得他們的方法＿＿＿，因為＿＿＿。」</p>' : '<p class="bs-say">▶︎ 先播放影片，播完再抽同學回應</p>'}</div>
         <div class="show-btns"><button class="btn alt" id="bsPick">🎲 抽一位同學回應</button><button class="btn" data-bb="3">全組 ＋3</button><button class="btn" data-bb="5">全組 ＋5</button><button class="btn red" id="bsNext">下一組 ▶︎</button><button class="btn alt" id="bsBack">◀︎ 回列表</button></div></div>`; }
     return `<div class="bigcols">${BIG.map((b, k) => { const mine = gl.filter(g => bigOf(R, g) === k); return `<button class="bigcol big${k} bs-card ${done[k] ? 'done' : ''}" data-bs="${k}" ${mine.length ? '' : 'disabled'}><h3>${b.ic} ${b.n}<small>${b.d}</small></h3><p>${mine.map(g => `第 ${g} 組`).join('<br>') || '（沒有小組）'}</p>${done[k] ? '<em>✔ 播完了</em>' : '<em>點我開始</em>'}</button>`; }).join('')}</div>`; },
-  trash: s => teacherShell(),
+  trash: s => teacherShell() + `<div class="phcredit" style="position:absolute;right:16px;bottom:6px">${PHOTO_NOTE}</div>`,
   gameguide: s => { const n = (st().gg ?? 0);
     return `<div class="gg"><div class="gg-steps">${GAME_STEPS.map(([i, t, d], k) => `<div class="gg-step ${k < n ? 'on' : ''} ${k === n - 1 ? 'now' : ''}"><b>${k + 1}</b><span class="gg-ic">${i}</span><div><h3>${t}</h3><p>${d}</p></div></div>`).join('')}</div>
       <div class="gg-rule"><h3>🛡️ 特攻隊守則</h3>${GAME_RULES.map(([i, t]) => `<p><span>${i}</span>${t}</p>`).join('')}
         <div class="gg-who"><b>誰手上有什麼？</b><br>A：一個密碼數字＋一條線索<br>B：另一個密碼數字＋一條線索<br>C（三人組）：B 的那條線索改由 C 拿，是選方法時需要的「另一個原因」</div>
         ${n < GAME_STEPS.length ? `<p class="gg-hint">按 → 看下一步（${n}/${GAME_STEPS.length}）</p>` : '<p class="gg-hint go">準備好了嗎？按 → 開始密室逃脫！</p>'}</div></div>`; },
-  agenda: s => `<div class="agd"><div class="agd-goal"><h3>🎯 今天下課前，我能夠……</h3><ol>${GOALS.map(g => `<li>${esc(g)}</li>`).join('')}</ol></div>
-    <div class="agd-flow"><h3>🗺️ 任務路線</h3>${AGENDA.map(([i, t, d], k) => `<div class="agd-step"><b>${k + 1}</b><span class="agd-ic">${i}</span><span class="agd-t">${esc(t)}</span><em>${d}</em></div>`).join('')}</div></div>`,
+  agenda: s => s.part === 'goals' ? `<div class="one"><ol class="one-goals">${GOALS.map((g, k) => `<li style="animation-delay:${k * .15}s">${esc(g)}</li>`).join('')}</ol></div>`
+    : `<div class="one"><div class="one-route">${AGENDA.map(([i, t, d], k) => `<div class="agd-step" style="animation-delay:${k * .12}s"><b>${k + 1}</b><span class="agd-ic">${i}</span><span class="agd-t">${esc(t)}</span><em>${d}</em></div>`).join('')}</div></div>`,
   cover: s => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;position:relative">
       <div class="pixtitle" style="font-size:140px">BANG！</div>
       <div class="pixtitle" style="font-size:96px">逃出廚餘場</div>
@@ -556,7 +568,7 @@ function runStory(s) {
   const finish = () => {
     typing = false; box.textContent = full;
     heartStep(s, li);
-    if (li < s.lines.length - 1) storyT.push(setTimeout(() => show(li + 1), 2400));
+    if (li < s.lines.length - 1) { /* 老師按下一句（不自動跳）*/ }
     else if (!s.q) storyT.push(setTimeout(() => $('#styM').classList.remove('hidden'), 600));
     else { storyAsked = true; storySync(s); }
   };
@@ -579,6 +591,8 @@ function bsNext() { const bs = st().bs || {}, done = bs.done || {}, gl = groupsL
 function showGo(g) { const sh = st().show || {}; db.set(P() + '/state/show', { done: { ...(sh.done || {}), [g]: true }, g: +g, end: now() + 30000 }); }
 function showNext() { const sh = st().show || {}, done = sh.done || {}, left = groupsList().filter(g => !done[g]); if (left.length) { showGo(left[0]); return true; } if (sh.g) { db.update(P() + '/state/show', { g: null }); return true; } return false; }
 function bind(s) {
+  $$('#stage [data-rep]').forEach(b => b.onclick = () => { const k = +b.dataset.rep, ids = groupsList().filter(g => bigOf(R, g) === k).flatMap(g => membersOf(g)).map(m => m.id), cur = (st().rep || {})[k], pool = ids.length > 1 ? ids.filter(i => i !== cur) : ids; if (!pool.length) return; db.set(`${P()}/state/rep/${k}`, pool[Math.floor(Math.random() * pool.length)]); });
+  $$('#stage [data-rb]').forEach(b => b.onclick = () => { for (const g of groupsList().filter(g => bigOf(R, g) === +b.dataset.rb)) addBonus(g, +b.dataset.n); const rc = b.getBoundingClientRect(), f = document.createElement('div'); f.className = 'sb-float'; f.textContent = '+' + b.dataset.n; f.style.left = (rc.left + rc.width / 2) + 'px'; f.style.top = rc.top + 'px'; document.body.appendChild(f); setTimeout(() => f.remove(), 900); });
   $$('#stage [data-bg]').forEach(c => c.onclick = () => { const g = c.dataset.bg; db.set(`${P()}/state/big/${g}`, (bigOf(R, g) + 1) % 4); });
   $$('#stage [data-bs]').forEach(c => c.onclick = () => bsGo(+c.dataset.bs));
   const bp = $('#bsPick'); if (bp) bp.onclick = () => { const bs = st().bs || {}, mine = new Set(groupsList().filter(g => bigOf(R, g) === +bs.b).map(Number)), used = new Set(bs.pick || []);

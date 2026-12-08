@@ -768,3 +768,61 @@ body{background:var(--sky) url(../assets/canva/grass.jpg) center bottom/100% aut
 .rc-c{font-size:24px}.rc-h{font-size:23px}.rc-ways span{font-size:22px}.rc-card h3{font-size:30px}
 .cw-bar{font-size:25px;grid-template-columns:1fr 110px 36px}.cw-flow{font-size:27px}.cw-big{font-size:28px}
 .fi-3 small{font-size:21px}.fi-demo p{font-size:24px}
+
+/* ---------- 一頁一個重點 ---------- */
+.one{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;min-height:0}
+.one>*,.one-goals li,.one-route>*,.one-foods figure,.one-flow span,.rc-c,.rc-t4>div,.chain.big .chain-s,.fi-3.big>div,.fi-demo.big p{animation:tgPop .5s cubic-bezier(.3,1.5,.5,1) both}
+.one-big{font-size:46px;font-weight:900;color:#fff;text-shadow:3px 3px 0 #1b3d1f;text-align:center;margin:0;line-height:1.35}
+.one-big b{color:var(--gold)}.one-big .hl{color:#fff;background:var(--red);padding:0 10px}
+.one-big.gold{background:var(--gold);color:var(--ink);text-shadow:none;border:6px solid var(--ink);padding:10px 30px}
+.one-goals{background:#fff;border:7px solid var(--ink);box-shadow:8px 8px 0 rgba(0,0,0,.25);padding:26px 40px 26px 80px;margin:0;width:1250px}
+.one-goals li{font-size:40px;font-weight:800;margin:16px 0;line-height:1.35}
+.one-route{display:grid;grid-template-columns:1fr 1fr;gap:18px;width:1350px}
+.one-route .agd-step{font-size:32px;padding:16px 20px}.one-route .agd-t{font-size:32px}
+.one-foods{display:flex;gap:40px}
+.one-foods figure{margin:0;background:#fff;border:7px solid var(--ink);box-shadow:8px 8px 0 rgba(0,0,0,.25);padding:16px;text-align:center;width:360px}
+.one-foods img{width:320px;height:240px;object-fit:cover;display:block;image-rendering:auto}
+.one-foods figcaption{font-size:42px;font-weight:900;margin-top:10px}.one-foods em{font-style:normal;font-size:30px;font-weight:900;color:var(--red)}
+.one-bars{background:#fff;border:7px solid var(--ink);box-shadow:8px 8px 0 rgba(0,0,0,.25);padding:24px 36px;width:1200px}
+.one-bars .cw-bar{font-size:40px;grid-template-columns:1fr 420px 60px;margin:18px 0}.one-bars .cw-bar i{height:40px}
+.one-flow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:12px;max-width:1450px}
+.one-flow span{background:#fff;border:6px solid var(--ink);padding:16px 22px;font-size:38px;font-weight:900}
+.one-flow i{color:#fff;font-style:normal;font-size:40px;text-shadow:2px 2px 0 #1b3d1f}
+.one .cw-q{font-size:52px;gap:34px}.one .cw-before,.one .cw-after{padding:22px 34px}
+.rc-one{display:flex;gap:30px;align-items:stretch;width:1400px}
+.rc-food{background:#fff;border:7px solid var(--ink);font-size:72px;font-weight:900;display:flex;align-items:center;padding:0 40px;white-space:nowrap}
+.rc-col{flex:1;background:#fff;border:7px solid var(--ink);box-shadow:8px 8px 0 rgba(0,0,0,.25);padding:20px 30px}
+.rc-one .rc-h{font-size:32px}.rc-one .rc-c{font-size:34px;margin:12px 0}.rc-one .rc-ways span{font-size:30px;padding:6px 16px}
+.rc-t4{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;width:1450px}
+.rc-t4>div{background:var(--bc);border:7px solid var(--ink);box-shadow:8px 8px 0 rgba(0,0,0,.25);padding:26px 18px;text-align:center;display:flex;flex-direction:column;gap:10px}
+.rc-t4 span{font-size:80px}.rc-t4 b{font-size:52px}.rc-t4 small{font-size:28px;font-weight:800}
+.chain.big{gap:16px}.chain.big .chain-s{flex-direction:column;padding:24px 26px;gap:6px;text-align:center}
+.chain.big .chain-s span{font-size:70px}.chain.big .chain-s b{font-size:40px}.chain.big .chain-s small{font-size:24px}.chain.big>i{font-size:54px}
+.fi-3.big{width:1400px;gap:26px}.fi-3.big>div{padding:30px 20px;gap:12px}.fi-3.big span{font-size:90px}.fi-3.big b{font-size:52px}.fi-3.big small{font-size:28px}
+.fi-3.big.tpl>div{background:#fff}
+.fi-demo.big{width:1250px;padding:24px 40px}.fi-demo.big p{font-size:38px;margin:18px 0}.fi-demo.big p b{font-size:30px}
+.sv-bar.big{width:1450px}.sv-bar.big .sv-seg{padding:26px 12px}.sv-bar.big span{font-size:70px}.sv-bar.big b{font-size:42px}.sv-bar.big small{font-size:28px}
+.film-low3.two{grid-template-columns:1fr 1fr}.film-low3.two .film-box p{font-size:30px;margin:14px 0}.film-low3.two .film-box h3{font-size:36px}
+img[src*="upload.wikimedia.org"]{object-fit:cover;image-rendering:auto}
+.one .cw-before,.one .cw-after{white-space:nowrap}.one .cw-q b{white-space:nowrap}
+.one-goals li{font-size:46px}.one-route .agd-step,.one-route .agd-t{font-size:36px}
+/* ---------- 救援海報 ---------- */
+.pst{position:relative;width:1100px;height:600px;background:#fffdf3;border:8px solid var(--ink);box-shadow:10px 10px 0 rgba(0,0,0,.25);display:grid;grid-template-rows:1.1fr 1fr;grid-template-columns:1fr 1fr;gap:16px;padding:22px}
+.pst>div{border:5px dashed #888;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px}
+.pst-slogan{grid-column:1/3;background:#fff0b0}.pst-why{background:#e3f2fd}.pst-how{background:#e8f5e9}
+.pst span{font-size:48px;font-weight:900}.pst small{font-size:28px;font-weight:700;margin-top:8px}
+.pst.demo>div{border-style:solid;border-color:var(--ink)}
+.pst.demo .pst-slogan b{font-size:72px;color:var(--red);line-height:1.2}
+.pst.demo span{font-size:34px}.pst.demo p{font-size:30px;font-weight:800;margin:10px 0 0;line-height:1.4}
+.pst-pic{position:absolute;right:-30px;top:-40px;font-size:90px;font-style:normal;transform:rotate(12deg)}
+.pst-list p{font-size:26px;margin:10px 0;font-weight:800}.pst-list b{color:var(--red);margin-right:12px}
+/* ---------- 組間共學 / 代表 ---------- */
+.cs,.rep{flex:1;display:flex;flex-direction:column;gap:14px;min-height:0}
+.cs-say{background:#fff;border:6px solid var(--ink);box-shadow:6px 6px 0 rgba(0,0,0,.25);padding:8px 22px}
+.cs-say p{font-size:27px;font-weight:800;margin:8px 0}
+.cs-p{background:#fff;border:3px solid var(--ink);padding:6px 10px;margin:0;font-size:21px;font-weight:800}.cs-p.ok{background:#c8f7c5}
+.rep-c{align-items:stretch}
+.rep-who{flex:1;background:#fff;border:4px solid var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px}
+.rep-who b{font-size:40px}.rep-who small{font-size:22px;font-weight:800}.rep-who p{font-size:22px;font-weight:800;margin:8px 0 0;color:var(--red)}
+.rep-who.empty{font-size:90px;font-weight:900;color:#bbb}
+.rep-c .btn{font-size:24px}.show-btns.sm{display:flex;gap:6px}.show-btns.sm .btn{flex:1;font-size:20px;padding:6px}

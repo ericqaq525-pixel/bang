@@ -3,7 +3,7 @@ import { $, $$, esc, nl, QS, vals, ents, myId, debounce, sprite, kidFor, hashStr
 import { studentView, tally, topDump, foodImg, dumpList } from './trashgame.js';
 import { studentView as newsView, CLIP } from './newsclip.js';
 import { scoreOf, groupScores, monsterSVG, levelOf, BIG, bigOf } from './score.js';
-import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, RECAP, RECAP_TIMES, CHAIN, FILM_WHY, FILM_DEMO, ROLE_INFO, GAME_STEPS, GAME_RULES } from './content.js';
+import { SLIDES, DEFAULT_MENU, VOTE_OPTS, REASONS, FLOW, MOCK_NOTE, TF, PROP_FIELDS, PEER_Q, SELF, DATA_ROWS, DATA_Q, MISSIONS, GOALS, AGENDA, RULES, FILM, FILM_JOBS, FILM_TPL, RECAP, RECAP_TIMES, CHAIN, FILM_WHY, FILM_DEMO, POSTER, POSTER_DEMO, POSTER_TIPS, COSHARE, ROLE_INFO, GAME_STEPS, GAME_RULES } from './content.js';
 
 const db = await connectDB();
 const sid = myId(db.mode === 'local');
@@ -82,7 +82,7 @@ function enter() {
   db.on(P() + '/students', v => { ROOM.students = v || {}; const m = (v || {})[sid]; if (m) me = { name: m.name, group: m.group, role: m.role, team: m.team, leader: m.leader }; else if (me) return kicked(); changed(); });
   db.on(P() + '/group', v => { ROOM.group = v || {}; changed(); });
   db.on(`${P()}/game/${sid}`, v => { GM = v; drawScore(); });
-  db.on(`${P()}/resp`, v => { RESP = v || {}; drawScore(); if (slide().kind === 'film') live.film(); else if (['regroup', 'bigshow', 'clues'].includes(slide().kind)) { key = ''; changed(); } });
+  db.on(`${P()}/resp`, v => { RESP = v || {}; drawScore(); if (slide().kind === 'film') live.film(); else if (['regroup', 'bigshow', 'clues', 'coshare'].includes(slide().kind)) { key = ''; changed(); } });
   db.on(`${P()}/game`, v => { GAMES = v || {}; drawScore(); });
   db.on(`${P()}/bonus`, v => { BONUS = v || {}; drawScore(); });
   setInterval(tick, 500);
@@ -168,7 +168,7 @@ async function changed() {
   $('#who').textContent = `${me.name}｜第 ${me.group} 組${me.role ? `・${me.role} 同學` : ''}${me.team ? `・代碼 ${me.team}` : ''}`;
   $('#pg').textContent = `${(st().slide || 0) + 1}/${SLIDES.length}`;
   $('#mis').textContent = s.mission ? `🍙 ${MISSIONS[s.mission]}` : '';
-  const k = [s.id, r[s.id] ? 1 : 0, ['regroup', 'film', 'bigshow'].includes(s.kind) ? JSON.stringify([st().big, st().bs, myBig()]) : '', s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'video' ? `${st().clip?.cp}-${st().clip?.phase}` : '', s.kind === 'show' ? st().show?.g : '', myG(), preTeam(s) ? teamList().length : ''].join('|');
+  const k = [s.id, r[s.id] ? 1 : 0, ['regroup', 'film', 'bigshow', 'coshare', 'rep'].includes(s.kind) ? JSON.stringify([st().big, st().bs, st().rep, myBig()]) : '', s.kind === 'tf' ? `${tf.i || 0}-${tf.show ? 1 : 0}` : '', s.kind === 'peer' ? partnerGroup(myG(), allGroups()) : '', s.kind === 'trash' ? `${st().tg?.i}-${st().tg?.phase}` : '', s.kind === 'video' ? `${st().clip?.cp}-${st().clip?.phase}` : '', s.kind === 'show' ? st().show?.g : '', myG(), preTeam(s) ? teamList().length : ''].join('|');
   postToGame();
   if (k === key) { live[s.kind]?.(s); return; }
   key = k;
@@ -212,6 +212,19 @@ const V = {
       <p class="s-q" style="text-align:center">你們在遊戲裡選了哪一個方法？它在午餐的哪個時候？</p><div class="tmem">${RECAP_TIMES.map(([i, t, d]) => `<span>${i} <b>${t}</b>${esc(d)}</span>`).join('')}</div>`,
   filmintro: () => `<div class="paper">🎯 四支短影音，就是下週 607 投票的四個選項！</div>${FILM_WHY.map(([i, t, d]) => `<div class="peerbox"><b>${i} ${t}</b><br>${esc(d)}</div>`).join('')}
       <p style="font-weight:800;margin:10px 0 4px">📱 示範腳本（盛餐組）</p>${FILM_DEMO.map(([t, d]) => `<p class="small"><b>${t}</b>　${esc(d)}</p>`).join('')}`,
+  poster: () => { const p = (RESP.poster || {})[sid] || {};
+    return `<div class="paper">🖍️ 兩人一起畫一張救援海報！先在這裡寫好三個部分，再畫到紙上。</div>
+      ${POSTER.map(x => `<div class="field"><label for="ps_${x.k}">${x.ic} ${x.t}｜<small>${esc(x.d)}</small></label><input id="ps_${x.k}" type="text" maxlength="40" placeholder="${esc(x.ph)}" value="${esc(p[x.k] || '')}"></div>`).join('')}
+      <div class="tmem">${POSTER_TIPS.map(t => `<span>${esc(t)}</span>`).join('')}</div>`; },
+  coshare: () => { const k = myBig(), b = BIG[k], done = !!(RESP.coshare || {})[sid], p = (RESP.poster || {})[sid] || {};
+    return `<div class="s-big big${k} sm"><div class="s-bign">${b.ic} ${b.n}區</div><p>和同一區的組輪流分享</p></div>
+      <div class="peerbox"><b>🗣️ 輪到你們時這樣說：</b><br>${esc(COSHARE.say)}</div>
+      ${(p.slogan || '').trim() ? `<div class="paper">📣 你們的標語：<b>${esc(p.slogan)}</b></div>` : ''}
+      <div class="peerbox"><b>👂 聽別組時：</b><br>${esc(COSHARE.listen)}<br>記住一句讓你<b>印象深刻的口號</b>，等一下可能會用到！</div>
+      <button class="btn big ${done ? 'alt' : ''}" id="csDone" style="width:100%;margin-top:10px">${done ? '✅ 我們分享完了（再按一次取消）' : '我們分享完了 ✅'}</button>`; },
+  rep: () => { const rp = st().rep || {}, k = myBig();
+    if (Object.values(rp).includes(sid)) return waitBox(`🎤 你們被抽中當代表！<br>兩人選一位上台，分享：<br>① 你們這一區的海報（標語＋方法）<br>② 別組一句讓你印象深刻的口號`);
+    return waitBox(rp[k] ? `🎤 ${BIG[k].n}區的代表已經抽出來了！<br>專心聽代表分享 👂` : `🎲 老師正在抽 ${BIG[k].n}區的代表……<br>準備好你們的海報！`); },
   rules: () => `<div class="rules s-rules">${RULES.map(([i, t, d]) => `<div class="rule"><span class="rule-ic">${i}</span><div><b>${t}</b><p>${esc(d)}</p></div></div>`).join('')}</div>`,
   regroup: () => { const k = myBig(), b = BIG[k], gs = bigGroups(k);
     return `<div class="s-big big${k}"><small>你們是</small><div class="s-bign">${b.ic} ${b.n}</div><p>${b.d}</p></div>
@@ -295,6 +308,8 @@ const V = {
 // ---------- 互動綁定 ----------
 const onText = (sel, fn) => { const e = $(sel); if (!e) return; const d = debounce(() => { fn(e.value); e._dirty = false; savedNote(); }, 500); e.addEventListener('input', () => { e._dirty = true; d(); }); };
 const bind = {
+  poster: () => { for (const x of POSTER) onText('#ps_' + x.k, t => db.set(`${P()}/resp/poster/${sid}/${x.k}`, t)); },
+  coshare: () => { const b = $('#csDone'); if (b) b.onclick = () => { const d = !!(RESP.coshare || {})[sid]; db.set(`${P()}/resp/coshare/${sid}`, d ? null : true); }; },
   film: () => { const k = myBig(), path = `${P()}/resp/film/${k}`;
     $$('[data-tpl]').forEach(b => b.onclick = () => { const j = +b.dataset.tpl; db.set(path + '/tpl', j); $$('[data-tpl]').forEach(x => x.classList.toggle('on', x === b)); $('#tplHint').textContent = FILM_TPL[j][2]; });
     for (const x of FILM) onText('#fm_' + x.k, t => db.set(`${path}/${x.k}`, t)); },
